@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "description": "Allowlisted RSS/Atom sources for trending and regulatory topics. EMPTY on purpose: add only feeds you have opened and trust (file 03, Part G, question 3). Official feeds get primary: true.",
+  "sources": []
+}

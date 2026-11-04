@@ -1,0 +1,12 @@
+{
+  "status_code": 502,
+  "headers": {
+    "x-brd-serp-warn": "these query parameters have unacceptable name and/or value and were removed: location",
+    "x-brd-error": "redirect location was rejected",
+    "x-brd-error-code": "captcha",
+    "date": "Tue, 03 Nov 2026 00:18:52 GMT",
+    "connection": "close",
+    "transfer-encoding": "chunked"
+  },
+  "body": ""
+}

@@ -1,0 +1,368 @@
+import { createHash } from "node:crypto";
+import { newId } from "@/lib/ids";
+import type { RunStatus } from "@/schemas/research-run";
+import type { SerpLimits } from "@/schemas/config";
+import type {
+  SearchLogDoc,
+  SerpCacheDoc,
+  SerpOutcome,
+  SerpTier,
+  SerpTtlKind,
+} from "@/schemas/serp-log";
+import { SerpProviderError, SerpResponse, type SearchAdapter } from "./types";
+
+/**
+ * Every SERP call in the engine goes through this gateway (file 03a).
+ * Order per call: cache -> breaker -> caps -> provider -> log -> cache write.
+ * Caps and the breaker are computed from `searchLogs`, so they survive Inngest step restarts.
+ * Cache hits cost nothing and are not counted.
+ */
+
+export type BudgetReason = "run_cap" | "tier_cap" | "weekly_cap" | "monthly_cap" | "breaker";
+
+export class SerpBudgetError extends Error {
+  constructor(
+    public readonly reason: BudgetReason,
+    public readonly detail: string,
+  ) {
+    super(`SERP budget stop (${reason}): ${detail}`);
+    this.name = "SerpBudgetError";
+  }
+}
+
+/** Which run status a budget stop maps to. null = only that tier is skipped; the run continues. */
+export function runStatusForBudgetReason(
+  reason: BudgetReason,
+): Extract<RunStatus, "partial_serp_failure" | "stopped_serp_cap"> | null {
+  switch (reason) {
+    case "breaker":
+      return "partial_serp_failure";
+    case "run_cap":
+    case "weekly_cap":
+    case "monthly_cap":
+      return "stopped_serp_cap";
+    case "tier_cap":
+      return null;
+  }
+}
+
+export interface SerpStore {
+  getCache(key: string, now: Date): Promise<SerpCacheDoc | null>;
+  putCache(doc: SerpCacheDoc): Promise<void>;
+  logAttempt(doc: SearchLogDoc): Promise<void>;
+  /** Number of counted (live) attempts matching the filter. */
+  creditsUsed(filter: { runId?: string; tier?: SerpTier; since?: Date }): Promise<number>;
+  /** Outcomes of the most recent live attempts of a run, newest first. Cache hits are excluded. */
+  lastOutcomes(runId: string, limit: number): Promise<SerpOutcome[]>;
+}
+
+export type SerpGatewayConfig = {
+  siteId: string;
+  country: string;
+  language: string;
+  limits: SerpLimits;
+  /** Per-run cap (limits.runBudget.maxSerpCalls). */
+  runCap: number;
+  /** From runtime settings. null means "not set" and is treated as ZERO (fail closed). */
+  weeklyCap: number | null;
+  monthlyCap: number | null;
+};
+
+export type SerpGatewayDeps = {
+  adapter: SearchAdapter;
+  store: SerpStore;
+  config: SerpGatewayConfig;
+  now?: () => Date;
+  sleep?: (ms: number) => Promise<void>;
+  makeId?: () => string;
+};
+
+export type SerpSearchInput = {
+  /** Budget id: a research run id, or "brief-<topicId>" for Phase B. */
+  runId: string;
+  tier: SerpTier;
+  query: string;
+  ttlKind: SerpTtlKind;
+  /** Set false to force a live call (still writes the cache). Default true. */
+  useCache?: boolean;
+};
+
+export type SerpSearchResult = { response: SerpResponse; fromCache: boolean };
+
+export type BatchItem = {
+  query: string;
+  tier: SerpTier;
+  ttlKind: SerpTtlKind;
+  useCache?: boolean;
+};
+export type BatchEntry = {
+  query: string;
+  response: SerpResponse | null;
+  fromCache: boolean;
+  /** null on success; otherwise a budget reason or "<outcome>: <message>". */
+  error: string | null;
+};
+export type BatchResult = { entries: BatchEntry[]; stoppedBy: BudgetReason | null };
+
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const FAILURES: ReadonlySet<SerpOutcome> = new Set<SerpOutcome>(["transient", "blocked", "failed"]);
+
+export const normalizeQuery = (q: string): string => q.toLowerCase().replace(/\s+/g, " ").trim();
+
+export function cacheKey(siteId: string, query: string, country: string, language: string): string {
+  return createHash("sha256")
+    .update([siteId, normalizeQuery(query), country.toLowerCase(), language.toLowerCase(), "p1"].join("|"))
+    .digest("hex");
+}
+
+/** Monday 00:00 UTC of the week containing `d`. */
+export function startOfWeekUtc(d: Date): Date {
+  const sinceMonday = (d.getUTCDay() + 6) % 7;
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - sinceMonday));
+}
+
+/** First day of the month 00:00 UTC. */
+export function startOfMonthUtc(d: Date): Date {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+}
+
+export class SerpGateway {
+  private readonly now: () => Date;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly makeId: () => string;
+
+  constructor(private readonly deps: SerpGatewayDeps) {
+    this.now = deps.now ?? (() => new Date());
+    this.sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.makeId = deps.makeId ?? (() => newId("log"));
+  }
+
+  /**
+   * One query. Throws SerpBudgetError when a cap or the breaker stops it, SerpProviderError when the
+   * provider failed (after one retry for transient failures).
+   */
+  async search(input: SerpSearchInput): Promise<SerpSearchResult> {
+    const { store, adapter, config } = this.deps;
+    const query = input.query.replace(/\s+/g, " ").trim();
+    if (!query) throw new Error("EMPTY_QUERY");
+    const key = cacheKey(config.siteId, query, config.country, config.language);
+
+    if (input.useCache !== false) {
+      const hit = await store.getCache(key, this.now());
+      if (hit) {
+        const parsed = SerpResponse.safeParse(hit.parsed);
+        if (parsed.success) {
+          await this.log({
+            runId: input.runId,
+            tier: input.tier,
+            key,
+            query,
+            attempt: 0,
+            startedAt: this.now(),
+            durationMs: 0,
+            outcome: "ok",
+            cacheHit: true,
+          });
+          return { response: parsed.data, fromCache: true };
+        }
+      }
+    }
+
+    await this.assertBreaker(input.runId);
+
+    let attempt = 1;
+    let tier: SerpTier = input.tier;
+    let firstError: SerpProviderError | null = null;
+
+    for (;;) {
+      try {
+        await this.assertBudget(input.runId, tier);
+      } catch (err) {
+        // A retry that no longer fits the budget surfaces the original provider error instead.
+        if (firstError && err instanceof SerpBudgetError) throw firstError;
+        throw err;
+      }
+
+      const startedAt = this.now();
+      let response: SerpResponse;
+      try {
+        response = await adapter.search({
+          query,
+          country: config.country,
+          language: config.language,
+        });
+      } catch (err) {
+        const durationMs = this.now().getTime() - startedAt.getTime();
+        const providerError = err instanceof SerpProviderError ? err : null;
+        await this.log({
+          runId: input.runId,
+          tier,
+          key,
+          query,
+          attempt,
+          startedAt,
+          durationMs,
+          outcome: providerError ? providerError.outcome : "failed",
+          cacheHit: false,
+          ...(providerError ? { error: providerError } : {}),
+        });
+        if (providerError && providerError.outcome === "transient" && attempt === 1) {
+          firstError = providerError;
+          await this.sleep(config.limits.retryDelayMs);
+          attempt = 2;
+          tier = "p6_retry";
+          continue;
+        }
+        throw err;
+      }
+
+      const durationMs = this.now().getTime() - startedAt.getTime();
+      const outcome: SerpOutcome = response.organicResults.length > 0 ? "ok" : "empty";
+      await this.log({
+        runId: input.runId,
+        tier,
+        key,
+        query,
+        attempt,
+        startedAt,
+        durationMs,
+        outcome,
+        cacheHit: false,
+      });
+      if (outcome === "ok") {
+        // Failed and empty responses are never cached as evidence.
+        await store.putCache({
+          _id: key,
+          siteId: config.siteId,
+          query,
+          country: config.country,
+          language: config.language,
+          ttlKind: input.ttlKind,
+          tier: input.tier,
+          runId: input.runId,
+          fetchedAt: startedAt,
+          expiresAt: new Date(startedAt.getTime() + this.ttlMs(input.ttlKind)),
+          parsed: response,
+        });
+      }
+      return { response, fromCache: false };
+    }
+  }
+
+  /** Sequential batch with the configured gap between live calls. Stops on run, weekly, monthly caps or the breaker. */
+  async runBatch(runId: string, items: BatchItem[]): Promise<BatchResult> {
+    const entries: BatchEntry[] = [];
+    let stoppedBy: BudgetReason | null = null;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (!item) continue;
+      try {
+        const r = await this.search({ runId, ...item });
+        entries.push({ query: item.query, response: r.response, fromCache: r.fromCache, error: null });
+        if (!r.fromCache && i < items.length - 1) await this.sleep(this.deps.config.limits.gapMs);
+      } catch (err) {
+        if (err instanceof SerpBudgetError) {
+          entries.push({ query: item.query, response: null, fromCache: false, error: err.reason });
+          if (err.reason !== "tier_cap") {
+            stoppedBy = err.reason;
+            break;
+          }
+          continue;
+        }
+        if (err instanceof SerpProviderError) {
+          entries.push({
+            query: item.query,
+            response: null,
+            fromCache: false,
+            error: `${err.outcome}: ${err.message}`,
+          });
+          continue;
+        }
+        throw err;
+      }
+    }
+    return { entries, stoppedBy };
+  }
+
+  private ttlMs(kind: SerpTtlKind): number {
+    const t = this.deps.config.limits.ttlDays;
+    switch (kind) {
+      case "seed":
+        return t.seed * DAY_MS;
+      case "paa":
+        return t.paa * DAY_MS;
+      case "evidence":
+        return t.evidence * DAY_MS;
+      case "trending":
+        return t.trending * DAY_MS;
+      case "phaseB":
+        return t.phaseBReuseHours * HOUR_MS;
+    }
+  }
+
+  private async assertBreaker(runId: string): Promise<void> {
+    const n = this.deps.config.limits.failureBreaker;
+    const last = await this.deps.store.lastOutcomes(runId, n);
+    if (last.length >= n && last.every((o) => FAILURES.has(o))) {
+      throw new SerpBudgetError("breaker", `${n} consecutive failed attempts`);
+    }
+  }
+
+  private async assertBudget(runId: string, tier: SerpTier): Promise<void> {
+    const { store, config } = this.deps;
+    const now = this.now();
+
+    const runUsed = await store.creditsUsed({ runId });
+    if (runUsed >= config.runCap) {
+      throw new SerpBudgetError("run_cap", `${runUsed}/${config.runCap} calls used in this run`);
+    }
+    const tierCap = config.limits.tiers[tier].cap;
+    const tierUsed = await store.creditsUsed({ runId, tier });
+    if (tierUsed >= tierCap) {
+      throw new SerpBudgetError("tier_cap", `${tier}: ${tierUsed}/${tierCap}`);
+    }
+    const weeklyCap = config.weeklyCap ?? 0;
+    const weekUsed = await store.creditsUsed({ since: startOfWeekUtc(now) });
+    if (weekUsed >= weeklyCap) {
+      throw new SerpBudgetError("weekly_cap", `${weekUsed}/${weeklyCap} calls this week (UTC)`);
+    }
+    const monthlyCap = config.monthlyCap ?? 0;
+    const monthUsed = await store.creditsUsed({ since: startOfMonthUtc(now) });
+    if (monthUsed >= monthlyCap) {
+      throw new SerpBudgetError("monthly_cap", `${monthUsed}/${monthlyCap} calls this month (UTC)`);
+    }
+  }
+
+  private async log(p: {
+    runId: string;
+    tier: SerpTier;
+    key: string;
+    query: string;
+    attempt: number;
+    startedAt: Date;
+    durationMs: number;
+    outcome: SerpOutcome;
+    cacheHit: boolean;
+    error?: SerpProviderError;
+  }): Promise<void> {
+    await this.deps.store.logAttempt({
+      _id: this.makeId(),
+      siteId: this.deps.config.siteId,
+      runId: p.runId,
+      tier: p.tier,
+      queryHash: p.key,
+      query: p.query,
+      attempt: p.attempt,
+      startedAt: p.startedAt,
+      durationMs: Math.max(0, p.durationMs),
+      outerStatus: p.error?.outerStatus ?? null,
+      innerStatus: p.error?.innerStatus ?? null,
+      errorHeader: p.error?.errorHeader ?? null,
+      errorCode: p.error?.errorCode ?? null,
+      outcome: p.outcome,
+      creditsCounted: p.cacheHit ? 0 : 1,
+      cacheHit: p.cacheHit,
+    });
+  }
+}

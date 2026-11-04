@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "description": "STARTER list of large brands and aggregators for the competition proxy. Edit after you look at real SERPs.",
+  "domains": [
+    "wikipedia.org",
+    "youtube.com",
+    "quora.com",
+    "reddit.com",
+    "linkedin.com",
+    "medium.com",
+    "forbes.com",
+    "g2.com",
+    "capterra.com",
+    "gartner.com",
+    "sap.com",
+    "oracle.com",
+    "microsoft.com",
+    "salesforce.com",
+    "hubspot.com",
+    "zoho.com",
+    "tallysolutions.com",
+    "indiamart.com",
+    "justdial.com",
+    "economictimes.indiatimes.com"
+  ]
+}

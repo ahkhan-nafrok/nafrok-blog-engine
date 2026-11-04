@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "description": "STARTER exclusions: intents that never become clients of a software services firm. Add topics NAFROK will not cover.",
+  "blockedTerms": [
+    "jobs",
+    "salary",
+    "internship",
+    "interview questions",
+    "free download",
+    "crack",
+    "pdf free",
+    "course",
+    "certification",
+    "meaning in hindi"
+  ],
+  "blockedTopics": []
+}

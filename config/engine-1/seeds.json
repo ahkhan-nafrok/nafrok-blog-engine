@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "description": "STARTER seeds derived from the industries and services on nafrok.com. Replace or extend with 10 to 25 real questions prospects ask (file 03, Part G, question 1).",
+  "seeds": [
+    { "phrase": "erp for marble and granite business", "type": "customer-question", "priority": 4 },
+    { "phrase": "crm for ca firms", "type": "customer-question", "priority": 4 },
+    { "phrase": "crm for car dealership", "type": "customer-question", "priority": 4 },
+    { "phrase": "erp for ecommerce business india", "type": "customer-question", "priority": 3 },
+    { "phrase": "erp implementation steps for small business", "type": "evergreen", "priority": 4 },
+    { "phrase": "how to choose a crm for small business", "type": "evergreen", "priority": 4 },
+    { "phrase": "crm pipeline stages for sales team", "type": "evergreen", "priority": 3 },
+    { "phrase": "tally vs erp for growing business", "type": "evergreen", "priority": 3 },
+    { "phrase": "custom software vs off the shelf software", "type": "evergreen", "priority": 3 },
+    { "phrase": "how much does erp cost in india", "type": "evergreen", "priority": 3 }
+  ]
+}

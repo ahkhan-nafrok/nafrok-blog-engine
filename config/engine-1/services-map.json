@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "description": "NAFROK services and the terms that make a candidate relevant. pagePath is reserved for the later internal-link tool (file 01, question 13.3).",
+  "services": [
+    {
+      "id": "erp-systems",
+      "name": "ERP systems",
+      "pagePath": "/services/erp-systems",
+      "allowTerms": [
+        "erp",
+        "enterprise resource planning",
+        "inventory management",
+        "stock management",
+        "billing software",
+        "accounting software",
+        "manufacturing software"
+      ]
+    },
+    {
+      "id": "crm-pipelines",
+      "name": "CRM pipelines",
+      "pagePath": "/services/crm-pipelines",
+      "allowTerms": [
+        "crm pipeline",
+        "sales pipeline",
+        "lead pipeline",
+        "lead management",
+        "follow up automation"
+      ]
+    },
+    {
+      "id": "crm-tools",
+      "name": "CRM tools",
+      "pagePath": "/services/crm-tools",
+      "allowTerms": [
+        "crm",
+        "customer relationship management",
+        "lead tracking",
+        "customer database"
+      ]
+    },
+    {
+      "id": "system-design",
+      "name": "System design",
+      "pagePath": "/services/system-design",
+      "allowTerms": [
+        "system design",
+        "software architecture",
+        "workflow automation",
+        "business process automation",
+        "custom software"
+      ]
+    },
+    {
+      "id": "web-development",
+      "name": "Web development",
+      "pagePath": "/services/web-development",
+      "allowTerms": [
+        "website development",
+        "web development",
+        "business website",
+        "ecommerce website",
+        "web application"
+      ]
+    }
+  ],
+  "denyTerms": ["wordpress theme", "game development", "cryptocurrency", "stock trading", "forex"]
+}

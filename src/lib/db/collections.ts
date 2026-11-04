@@ -1,0 +1,51 @@
+import type { Collection, Db } from "mongodb";
+import type {
+  ResearchRunDoc,
+  RuntimeSettings,
+  ScreeningDoc,
+  SearchLogDoc,
+  SerpCacheDoc,
+  TopicDoc,
+  TopicPacket,
+  UsageLogDoc,
+} from "@/schemas";
+import { getDb } from "./client";
+
+export const COLLECTION_NAMES = {
+  researchRuns: "researchRuns",
+  topics: "topics",
+  screenings: "screenings",
+  topicPackets: "topicPackets",
+  usageLogs: "usageLogs",
+  serpCache: "serpCache",
+  searchLogs: "searchLogs",
+  config: "config",
+} as const;
+
+export type Collections = {
+  researchRuns: Collection<ResearchRunDoc>;
+  topics: Collection<TopicDoc>;
+  screenings: Collection<ScreeningDoc>;
+  topicPackets: Collection<TopicPacket>;
+  usageLogs: Collection<UsageLogDoc>;
+  serpCache: Collection<SerpCacheDoc>;
+  searchLogs: Collection<SearchLogDoc>;
+  config: Collection<RuntimeSettings>;
+};
+
+export function collectionsFor(db: Db): Collections {
+  return {
+    researchRuns: db.collection(COLLECTION_NAMES.researchRuns),
+    topics: db.collection(COLLECTION_NAMES.topics),
+    screenings: db.collection(COLLECTION_NAMES.screenings),
+    topicPackets: db.collection(COLLECTION_NAMES.topicPackets),
+    usageLogs: db.collection(COLLECTION_NAMES.usageLogs),
+    serpCache: db.collection(COLLECTION_NAMES.serpCache),
+    searchLogs: db.collection(COLLECTION_NAMES.searchLogs),
+    config: db.collection(COLLECTION_NAMES.config),
+  };
+}
+
+export async function getCollections(): Promise<Collections> {
+  return collectionsFor(await getDb());
+}

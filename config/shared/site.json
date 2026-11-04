@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "description": "Site identity and audience. Used by every engine. siteId goes on every database record.",
+  "siteId": "nafrok",
+  "siteName": "NAFROK",
+  "baseUrl": "https://nafrok.com",
+  "country": "IN",
+  "language": "en",
+  "locale": "en-IN",
+  "audienceSummary": "Owners and managers of Indian small and medium businesses (roughly 10 to 200 staff) who run on spreadsheets, Tally and WhatsApp and are deciding whether to adopt ERP, CRM, custom software or a better website."
+}

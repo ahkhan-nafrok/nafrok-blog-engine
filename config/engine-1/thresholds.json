@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "description": "PROVISIONAL values from files 01 and 03. Tune after about four weeks of real runs. Weights must sum to 100.",
+  "registry": {
+    "nearDuplicateMin": 0.8,
+    "cannibalizationMin": 0.6,
+    "rejectedCooldownDays": 90,
+    "deferredResurfaceDays": 30,
+    "stopwords": [
+      "a",
+      "an",
+      "the",
+      "and",
+      "or",
+      "of",
+      "for",
+      "to",
+      "in",
+      "on",
+      "with",
+      "at",
+      "by",
+      "from",
+      "is",
+      "are",
+      "be",
+      "how",
+      "what",
+      "why",
+      "which",
+      "do",
+      "does",
+      "can",
+      "should",
+      "your",
+      "my",
+      "our",
+      "vs",
+      "versus",
+      "best",
+      "top"
+    ]
+  },
+  "scoring": {
+    "weights": {
+      "relevance": 30,
+      "intentFit": 20,
+      "evidenceStrength": 20,
+      "competitionProxy": 15,
+      "businessValue": 15
+    },
+    "intentPreference": {
+      "informational": 0.6,
+      "commercial": 1.0,
+      "transactional": 0.8,
+      "navigational": 0.0
+    },
+    "evidenceSourceCap": 4,
+    "noAllowTermMultiplier": 0.5,
+    "competitionTopResults": 10
+  },
+  "pipeline": {
+    "labelBatchSize": 20,
+    "evidenceTopN": 25,
+    "shortlistSize": 15,
+    "freshnessWindowDays": 14
+  },
+  "qualityGate": {
+    "descriptionMinWords": 40,
+    "descriptionMaxWords": 120,
+    "descriptionMinSentences": 3,
+    "descriptionMaxSentences": 5,
+    "mustCoverMin": 5,
+    "mustCoverMax": 10,
+    "mustAvoidMin": 1,
+    "secondaryKeywordsMax": 8,
+    "minIndependentSourceKinds": 2
+  }
+}
