@@ -110,11 +110,23 @@ const FAILURES: ReadonlySet<SerpOutcome> = new Set<SerpOutcome>(["transient", "b
 
 export const normalizeQuery = (q: string): string => q.toLowerCase().replace(/\s+/g, " ").trim();
 
-export function cacheKey(siteId: string, query: string, country: string, language: string): string {
+/** Cache slot. "p1" is the original slot (keys unchanged); Phase B lookups use their own slot so they never share entries with discovery. */
+export type CacheVariant = "p1" | "phaseB";
+
+export function cacheKey(
+  siteId: string,
+  query: string,
+  country: string,
+  language: string,
+  variant: CacheVariant = "p1",
+): string {
   return createHash("sha256")
-    .update([siteId, normalizeQuery(query), country.toLowerCase(), language.toLowerCase(), "p1"].join("|"))
+    .update([siteId, normalizeQuery(query), country.toLowerCase(), language.toLowerCase(), variant].join("|"))
     .digest("hex");
 }
+
+/** Empty responses are cached briefly so an empty query is not re-billed within the day. */
+export const EMPTY_RESPONSE_TTL_MS = DAY_MS;
 
 /** Monday 00:00 UTC of the week containing `d`. */
 export function startOfWeekUtc(d: Date): Date {
@@ -146,10 +158,13 @@ export class SerpGateway {
     const { store, adapter, config } = this.deps;
     const query = input.query.replace(/\s+/g, " ").trim();
     if (!query) throw new Error("EMPTY_QUERY");
-    const key = cacheKey(config.siteId, query, config.country, config.language);
+    const variant: CacheVariant = input.ttlKind === "phaseB" ? "phaseB" : "p1";
+    const key = cacheKey(config.siteId, query, config.country, config.language, variant);
 
     if (input.useCache !== false) {
-      const hit = await store.getCache(key, this.now());
+      const found = await store.getCache(key, this.now());
+      // Phase B reuse is limited to the same topic's brief (runId = "brief-<topicId>").
+      const hit = found && (variant !== "phaseB" || found.runId === input.runId) ? found : null;
       if (hit) {
         const parsed = SerpResponse.safeParse(hit.parsed);
         if (parsed.success) {
@@ -230,8 +245,9 @@ export class SerpGateway {
         outcome,
         cacheHit: false,
       });
-      if (outcome === "ok") {
-        // Failed and empty responses are never cached as evidence.
+      {
+        // Failed responses are never cached. Empty responses ARE cached, briefly, so they are not re-billed.
+        const ttl = outcome === "ok" ? this.ttlMs(input.ttlKind) : EMPTY_RESPONSE_TTL_MS;
         await store.putCache({
           _id: key,
           siteId: config.siteId,
@@ -242,7 +258,7 @@ export class SerpGateway {
           tier: input.tier,
           runId: input.runId,
           fetchedAt: startedAt,
-          expiresAt: new Date(startedAt.getTime() + this.ttlMs(input.ttlKind)),
+          expiresAt: new Date(startedAt.getTime() + ttl),
           parsed: response,
         });
       }
