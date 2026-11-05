@@ -1,9 +1,15 @@
 {
-  "version": 2,
-  "description": "PROVISIONAL ceilings from file 01 C6, file 03 B13 and file 03a (SERP budget). Replace with measured numbers. Caps that change at runtime (spend, weekly and monthly SERP) live in the database, not here. runBudget.maxSerpCalls is the per-run SERP cap.",
+  "version": 4,
+  "description": "PROVISIONAL ceilings from file 01 C6, file 03 B13 and file 03a (SERP budget). Replace with measured numbers. retryDelayMs is 16000 because Bright Data rejects a retry of a failed query inside 15 seconds (error code failed_query_rejected). Pricing is PROVISIONAL (third-party figures from file 01) until verified on the Azure pricing page. Caps that change at runtime (spend, weekly and monthly SERP) live in the database, not here. runBudget.maxSerpCalls is the per-run SERP cap.",
   "modelCalls": {
     "e1_label": { "maxInputTokens": 4000, "maxOutputTokens": 2000 },
     "e1_brief": { "maxInputTokens": 12000, "maxOutputTokens": 3000 }
+  },
+  "pricing": {
+    "verified": false,
+    "source": "Third-party figures quoted in file 01 section 2. Confirm on the Azure pricing page, then set verified to true.",
+    "light": { "inputUsdPerMillion": 0.1, "outputUsdPerMillion": 0.5 },
+    "writer": { "inputUsdPerMillion": 1, "outputUsdPerMillion": 5 }
   },
   "spacing": { "minGapSeconds": 10 },
   "retries": { "maxAttempts": 3, "baseDelayMs": 2000, "maxDelayMs": 60000 },
@@ -12,7 +18,7 @@
     "failureBreaker": 3,
     "batchSize": 5,
     "gapMs": 1500,
-    "retryDelayMs": 3000,
+    "retryDelayMs": 16000,
     "testCallCap": 60,
     "tiers": {
       "p1_seed": { "planned": 25, "cap": 40 },
