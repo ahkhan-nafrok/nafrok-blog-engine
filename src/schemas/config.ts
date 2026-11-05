@@ -182,9 +182,25 @@ export const SerpLimits = z.strictObject({
 });
 export type SerpLimits = z.infer<typeof SerpLimits>;
 
+const ModelPrice = z.strictObject({
+  inputUsdPerMillion: z.number().min(0),
+  outputUsdPerMillion: z.number().min(0),
+});
+
+/** Prices per model ROLE (light/writer), because deployment names live only in env. */
+export const PricingConfig = z.strictObject({
+  /** false until you confirm the numbers on Azure's own pricing page. Cost figures stay "estimated" until then. */
+  verified: z.boolean(),
+  source: z.string().min(1),
+  light: ModelPrice,
+  writer: ModelPrice,
+});
+export type PricingConfig = z.infer<typeof PricingConfig>;
+
 export const LimitsConfig = z.strictObject({
   ...base,
   modelCalls: z.strictObject({ e1_label: CallCeiling, e1_brief: CallCeiling }),
+  pricing: PricingConfig,
   spacing: z.strictObject({ minGapSeconds: z.number().min(0) }),
   retries: z.strictObject({
     maxAttempts: z.number().int().min(1).max(5),
@@ -249,3 +265,4 @@ export const Engine1ConfigSchemas = {
 export type Engine1Config = {
   [K in keyof typeof Engine1ConfigSchemas]: z.infer<(typeof Engine1ConfigSchemas)[K]>;
 };
+
