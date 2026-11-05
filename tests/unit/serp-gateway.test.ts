@@ -142,14 +142,24 @@ describe("cache", () => {
     expect(calls()).toBe(2);
   });
 
-  it("does not cache an empty result", async () => {
+  it("caches an empty result for one day, so it is not re-billed", async () => {
     const { gateway, store, calls } = setup([okResponse("x", 0)]);
     const r = await gateway.search(q("x"));
     expect(r.response.organicResults).toHaveLength(0);
-    expect(store.cache.size).toBe(0);
+    expect(store.cache.size).toBe(1);
     expect(store.logs[0]?.outcome).toBe("empty");
-    await gateway.search(q("x"));
-    expect(calls()).toBe(2);
+    const doc = [...store.cache.values()][0]!;
+    expect((doc.expiresAt.getTime() - doc.fetchedAt.getTime()) / 86_400_000).toBe(1);
+    const again = await gateway.search(q("x"));
+    expect(again.fromCache).toBe(true);
+    expect(calls()).toBe(1);
+    expect(await store.creditsUsed({})).toBe(1);
+  });
+
+  it("never caches a failed response", async () => {
+    const { gateway, store } = setup([new SerpProviderError("failed", "bad")]);
+    await expect(gateway.search(q("x"))).rejects.toBeInstanceOf(SerpProviderError);
+    expect(store.cache.size).toBe(0);
   });
 
   it("sets expiry from the ttl kind", async () => {
@@ -217,7 +227,8 @@ describe("retry and breaker", () => {
     const r = await gateway.search(q("x"));
     expect(r.fromCache).toBe(false);
     expect(calls()).toBe(2);
-    expect(sleeps).toEqual([3000]);
+    expect(sleeps).toEqual([loadEngine1Config().limits.serp.retryDelayMs]);
+    expect(loadEngine1Config().limits.serp.retryDelayMs).toBeGreaterThanOrEqual(15_000); // provider rejects a retry inside 15 s
     expect(store.logs.map((l) => [l.attempt, l.tier, l.outcome, l.creditsCounted])).toEqual([
       [1, "p1_seed", "transient", 1],
       [2, "p6_retry", "ok", 1],
