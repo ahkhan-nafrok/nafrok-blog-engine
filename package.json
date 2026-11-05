@@ -25,10 +25,12 @@
     "db:ping": "tsx --env-file=.env.local scripts/db-ping.mts",
     "db:init": "tsx --env-file=.env.local scripts/db-init.mts",
     "serp:probe": "tsx --env-file=.env.local scripts/serp-probe.mts",
+    "serp:reconcile": "tsx --env-file=.env.local scripts/serp-reconcile.mts",
+    "serp:redirect-probe": "tsx scripts/serp-redirect-probe.mts",
+    "serp:mini-run": "tsx --env-file=.env.local scripts/serp-mini-run.mts",
     "smoke:azure": "tsx --env-file=.env.local scripts/smoke-azure.mts",
-    "settings:set": "tsx --env-file=.env.local scripts/settings-set.mts",
-"serp:reconcile": "tsx --env-file=.env.local scripts/serp-reconcile.mts",
-"serp:redirect-probe": "tsx scripts/serp-redirect-probe.mts"
+    "model:smoke": "tsx --env-file=.env.local scripts/model-smoke.mts",
+    "settings:set": "tsx --env-file=.env.local scripts/settings-set.mts"
   },
   "dependencies": {
     "cheerio": "1.2.0",
@@ -55,4 +57,3 @@
     "vitest": "5.1.0"
   }
 }
-
