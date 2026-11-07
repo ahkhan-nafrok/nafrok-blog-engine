@@ -1,0 +1,309 @@
+import { newId } from "@/lib/ids";
+import { configVersions } from "@/lib/config/engine-1";
+import type { RunStatus, TopicDoc } from "@/schemas";
+import { runStatusForBudgetReason, type BudgetReason } from "@/tools/serp/gateway";
+import { screenAndRegister } from "@/tools/registry/screen";
+import type { RawCandidate } from "@/tools/registry/types";
+import { LabelStop, labelBatch } from "../labelling/label";
+import { isShortlistable, rankByScore, scoreTopic } from "../scoring/score";
+import { candidatesFromFeed, candidatesFromSerp, candidatesFromSitemap } from "./candidates";
+import { evidenceFromSerp } from "./evidence";
+import type { DepsFactory, PhaseADeps, StepApi } from "./ports";
+import { matchAllowTerms, ruleFilter } from "./rule-filters";
+
+const DAY_MS = 86_400_000;
+/** Candidates untouched for this long become `expired`, so one failed run cannot block a keyword forever. */
+export const STALE_CANDIDATE_DAYS = 10;
+
+export type PhaseAParams = {
+  runKey: string;
+  trigger: "schedule" | "manual";
+  /** Limits for a first test run. Defaults come from config. */
+  maxSeeds?: number;
+  evidenceTopN?: number;
+  shortlistSize?: number;
+  /** Local runner only (not serialisable through events): Search Console rows, keyword lists. */
+  extraCandidates?: RawCandidate[];
+};
+
+export type PhaseAResult =
+  | { outcome: "skipped"; reason: "paused" | "spend_cap"; detail?: string }
+  | { outcome: "already_done"; runId: string; runKey: string; status: RunStatus }
+  | { outcome: "finished"; runId: string; runKey: string; status: RunStatus; resumed: boolean };
+
+type Stop = { stop?: Extract<RunStatus, "stopped_paused" | "stopped_spend_cap" | "rate_limited"> };
+
+const chunk = <T>(a: T[], n: number): T[][] => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, (i + 1) * n));
+
+function screenArgs(d: PhaseADeps, runId: string, candidates: RawCandidate[]) {
+  const { thresholds } = d.config;
+  return {
+    store: d.store,
+    siteId: d.config.site.siteId,
+    runId,
+    candidates,
+    thresholds: thresholds.registry,
+    trendingExpiryDays: thresholds.pipeline.freshnessWindowDays,
+    prefilter: (keyword: string) => ruleFilter(keyword, d.config),
+    now: d.now(),
+  };
+}
+
+/**
+ * Engine 1, Phase A (file 03, B5): collect, screen, filter, label, evidence, score, shortlist.
+ * One code path for Inngest and the local runner. Every step is idempotent: the database, not the step
+ * results, is the source of truth, so a retried step or a resumed run never creates duplicates.
+ */
+export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: PhaseAParams): Promise<PhaseAResult> {
+  // ---- A1: pause, spend, janitor, run row ----------------------------------------------------------
+  type Started =
+    | { kind: "skip"; reason: "paused" | "spend_cap"; detail?: string }
+    | { kind: "done"; runId: string; status: RunStatus }
+    | { kind: "go"; runId: string; resumed: boolean };
+  const started = await steps.run("start", async (): Promise<Started> => {
+    const d = await makeDeps();
+    if (await d.isPaused()) return { kind: "skip", reason: "paused" };
+    const spend = await d.spend.canStartBatch();
+    if (!spend.ok) return { kind: "skip", reason: "spend_cap", detail: spend.status.reason };
+    const now = d.now();
+    await d.store.expireStaleCandidates(new Date(now.getTime() - STALE_CANDIDATE_DAYS * DAY_MS), now);
+    const { run, created } = await d.store.startRun({
+      siteId: d.config.site.siteId,
+      runKey: params.runKey,
+      trigger: params.trigger,
+      configVersions: configVersions(d.config),
+      now,
+      id: newId("run"),
+    });
+    if (!created && (run.status === "completed" || run.status === "completed_with_errors")) {
+      return { kind: "done", runId: run._id, status: run.status };
+    }
+    if (!created) await d.store.patchRun(run._id, { status: "running" });
+    return { kind: "go", runId: run._id, resumed: !created };
+  });
+  if (started.kind === "skip") return { outcome: "skipped", reason: started.reason, ...(started.detail ? { detail: started.detail } : {}) };
+  if (started.kind === "done") return { outcome: "already_done", runId: started.runId, runKey: params.runKey, status: started.status };
+  const { runId, resumed } = started;
+
+  let hardStop: Stop["stop"];
+  let serpStatus: RunStatus | null = null;
+  const stopped = () => hardStop !== undefined;
+  const noteSerp = (reason: BudgetReason | null) => {
+    if (reason && !serpStatus) serpStatus = runStatusForBudgetReason(reason);
+  };
+  /** Pause check at the top of every step that does work. */
+  const pausedNow = async (d: PhaseADeps): Promise<Stop> => ((await d.isPaused()) ? { stop: "stopped_paused" } : {});
+
+  const cfgNow = (await steps.run("plan", async () => {
+    const { config } = await makeDeps();
+    const p = config.thresholds.pipeline;
+    const evidenceTopN = params.evidenceTopN ?? p.evidenceTopN;
+    return {
+      seedCount: Math.min(params.maxSeeds ?? config.seeds.seeds.length, config.seeds.seeds.length),
+      batchSize: config.limits.serp.batchSize,
+      labelBatchSize: p.labelBatchSize,
+      evidenceTopN,
+      shortlistSize: Math.min(params.shortlistSize ?? p.shortlistSize, evidenceTopN),
+      minGapMs: Math.ceil(config.limits.spacing.minGapSeconds * 1000),
+      gapMs: config.limits.serp.gapMs,
+    };
+  }));
+
+  try {
+    // ---- A2 to A5: seed expansion, screen, filter, register ---------------------------------------
+    const seedBatches = chunk(Array.from({ length: cfgNow.seedCount }, (_, i) => i), cfgNow.batchSize);
+    for (const [i, indexes] of seedBatches.entries()) {
+      if (stopped()) break;
+      const useSerp = serpStatus === null;
+      const r = await steps.run(`collect-seeds-${i}`, async (): Promise<Stop & { live: number; stoppedBy: BudgetReason | null }> => {
+        const d = await makeDeps();
+        const paused = await pausedNow(d);
+        if (paused.stop) return { ...paused, live: 0, stoppedBy: null };
+        const seeds = indexes.flatMap((ix) => {
+          const s = d.config.seeds.seeds[ix];
+          return s ? [{ phrase: s.phrase, type: s.type, priority: s.priority }] : [];
+        });
+        const batch = useSerp
+          ? await d.serp.runBatch(runId, seeds.map((s) => ({ query: s.phrase, tier: "p1_seed" as const, ttlKind: "seed" as const })))
+          : { entries: [], stoppedBy: null };
+        const byQuery = new Map(batch.entries.map((e) => [e.query, e.response]));
+        const candidates = seeds.flatMap((s) => candidatesFromSerp(s, byQuery.get(s.phrase) ?? null, d.now()));
+        await screenAndRegister(screenArgs(d, runId, candidates));
+        return { live: batch.entries.filter((e) => e.response && !e.fromCache).length, stoppedBy: batch.stoppedBy };
+      });
+      if (r.stop) hardStop = r.stop;
+      noteSerp(r.stoppedBy);
+      if (!stopped() && r.live > 0 && i < seedBatches.length - 1) await steps.sleep(`gap-seeds-${i}`, cfgNow.gapMs);
+    }
+
+    // ---- A2 (other sources): competitor sitemaps, feeds, imported rows -----------------------------
+    if (!stopped()) {
+      const r = await steps.run("collect-sources", async (): Promise<Stop & { found: number; errors: number }> => {
+        const d = await makeDeps();
+        const paused = await pausedNow(d);
+        if (paused.stop) return { ...paused, found: 0, errors: 0 };
+        const candidates: RawCandidate[] = [...(params.extraCandidates ?? [])];
+        let errors = 0;
+        const fresh = d.config.thresholds.pipeline.freshnessWindowDays;
+        const fail = async (step: string, err: unknown) => {
+          errors++;
+          await d.store.addRunError(runId, { step, message: (err instanceof Error ? err.message : "unknown error").slice(0, 300), at: d.now() });
+        };
+        if (d.readers) {
+          for (const c of d.config.competitors.competitors) {
+            for (const url of c.sitemapUrls) {
+              try {
+                candidates.push(...candidatesFromSitemap(await d.readers.sitemap.readSitemap(url), c.name, d.now(), fresh));
+              } catch (e) {
+                await fail(`sitemap:${c.name}`, e);
+              }
+            }
+          }
+          for (const f of d.config.feeds.sources) {
+            try {
+              candidates.push(...candidatesFromFeed(await d.readers.feeds.readFeed(f.url), f, d.now(), fresh));
+            } catch (e) {
+              await fail(`feed:${f.id}`, e);
+            }
+          }
+        }
+        if (candidates.length > 0) await screenAndRegister(screenArgs(d, runId, candidates));
+        return { found: candidates.length, errors };
+      });
+      if (r.stop) hardStop = r.stop;
+    }
+
+    // ---- A6: label with Luna --------------------------------------------------------------------
+    if (!stopped()) {
+      for (let i = 0; i < 200 && !stopped(); i++) {
+        if (i > 0) await steps.sleep(`label-gap-${i}`, cfgNow.minGapMs);
+        const r = await steps.run(`label-${i}`, async (): Promise<Stop & { done: boolean }> => {
+          const d = await makeDeps();
+          const paused = await pausedNow(d);
+          if (paused.stop) return { ...paused, done: true };
+          const todo = (await d.store.topicsForRun(runId))
+            .filter((t) => t.status === "candidate" && t.relevance === undefined)
+            .slice(0, cfgNow.labelBatchSize);
+          if (todo.length === 0) return { done: true };
+          try {
+            const out = await labelBatch(
+              {
+                model: d.model,
+                ceiling: d.config.limits.modelCalls.e1_label,
+                audience: d.config.site.audienceSummary,
+                services: d.config.servicesMap.services.map((s) => s.name),
+                runId,
+              },
+              todo.map((t) => ({ topicId: t._id, keyword: t.displayKeyword })),
+            );
+            const allow = Object.fromEntries(todo.map((t) => [t._id, matchAllowTerms(t.displayKeyword, d.config.servicesMap.services).matched]));
+            await d.store.saveLabels(out.labelled, allow, d.now());
+            if (out.failed.length) await d.store.markLabelFailed(out.failed, d.now(), "labelling failed after retry");
+            for (const e of out.errors) await d.store.addRunError(runId, { step: "label", message: e, at: d.now() });
+            return { done: false };
+          } catch (e) {
+            if (e instanceof LabelStop) {
+              await d.store.addRunError(runId, { step: "label", message: e.message.slice(0, 300), at: d.now() });
+              return { stop: e.status, done: true };
+            }
+            throw e;
+          }
+        });
+        if (r.stop) hardStop = r.stop;
+        if (r.done) break;
+      }
+    }
+
+    // ---- A7: evidence for the top N ---------------------------------------------------------------
+    if (!stopped() && serpStatus === null) {
+      const targets = await steps.run("evidence-targets", async () => {
+        const d = await makeDeps();
+        const cfg = d.config.thresholds.scoring;
+        const ranked = (await d.store.topicsForRun(runId))
+          .filter((t) => t.status === "candidate" && isShortlistable(t))
+          .map((t) => ({ t, score: scoreTopic(t, cfg, { assumeCompetition: 0.5 }).score }));
+        return rankByScore(ranked.map((x) => ({ id: x.t._id, displayKeyword: x.t.displayKeyword, relevance: x.t.relevance, score: x.score })))
+          .slice(0, cfgNow.evidenceTopN)
+          .map((x) => x.id);
+      });
+      for (const [i, ids] of chunk(targets, cfgNow.batchSize).entries()) {
+        if (stopped() || serpStatus !== null) break;
+        const r = await steps.run(`evidence-${i}`, async (): Promise<Stop & { saved: number; failed: number; stoppedBy: BudgetReason | null; live: number }> => {
+          const d = await makeDeps();
+          const paused = await pausedNow(d);
+          if (paused.stop) return { ...paused, saved: 0, failed: 0, stoppedBy: null, live: 0 };
+          const byId = new Map((await d.store.topicsForRun(runId)).map((t) => [t._id, t]));
+          const topics = ids.flatMap((id) => byId.get(id) ?? []);
+          const batch = await d.serp.runBatch(runId, topics.map((t) => ({ query: t.displayKeyword, tier: "p2_evidence" as const, ttlKind: "evidence" as const })));
+          const byQuery = new Map(batch.entries.map((e) => [e.query, e.response]));
+          let saved = 0;
+          let failed = 0;
+          for (const t of topics) {
+            const res = byQuery.get(t.displayKeyword);
+            if (!res) {
+              failed++;
+              continue;
+            }
+            const ev = evidenceFromSerp(res, d.config.heavyDomains.domains, d.config.thresholds.scoring.competitionTopResults);
+            await d.store.saveEvidence(t._id, ev.evidence, ev.competitionProxy, d.now());
+            saved++;
+          }
+          return { saved, failed, stoppedBy: batch.stoppedBy, live: batch.entries.filter((e) => e.response && !e.fromCache).length };
+        });
+        if (r.stop) hardStop = r.stop;
+        noteSerp(r.stoppedBy);
+        if (!stopped() && r.live > 0 && i < chunk(targets, cfgNow.batchSize).length - 1) await steps.sleep(`gap-evidence-${i}`, cfgNow.gapMs);
+      }
+    }
+
+    // ---- A8 and A9: score and shortlist (runs even after a SERP stop: partial is better than nothing) ----
+    if (!stopped()) {
+      await steps.run("score-shortlist", async () => {
+        const d = await makeDeps();
+        const cfg = d.config.thresholds.scoring;
+        const topics = (await d.store.topicsForRun(runId)).filter(
+          (t): t is TopicDoc & { relevance: number } => (t.status === "candidate" || t.status === "shortlisted") && t.relevance !== undefined,
+        );
+        const scored = topics.map((t) => ({ t, ...scoreTopic(t, cfg) }));
+        await d.store.saveScores(scored.map((s) => ({ id: s.t._id, score: s.score, breakdown: s.breakdown, reasons: s.reasons })), d.now());
+        const eligible = scored.filter((s) => isShortlistable(s.t)).map((s) => ({ id: s.t._id, score: s.score, relevance: s.t.relevance, displayKeyword: s.t.displayKeyword }));
+        const ids = rankByScore(eligible).slice(0, cfgNow.shortlistSize).map((x) => x.id);
+        await d.store.applyShortlist(runId, ids, d.now());
+        return { scored: scored.length, shortlisted: ids.length };
+      });
+    }
+  } catch (err) {
+    await steps.run("mark-failed", async () => {
+      const d = await makeDeps();
+      await d.store.addRunError(runId, { step: "pipeline", message: (err instanceof Error ? err.message : "unknown error").slice(0, 300), at: d.now() });
+      await d.store.patchRun(runId, { status: "failed", endedAt: d.now() });
+    });
+    throw err;
+  }
+
+  // ---- A9: run summary ---------------------------------------------------------------------------
+  const status = await steps.run("finish", async () => {
+    const d = await makeDeps();
+    const [counts, byTier, credits, usage, run] = await Promise.all([
+      d.store.runCounts(runId),
+      d.serpUsage.creditsByTier(runId),
+      d.serpUsage.creditsUsed({ runId }),
+      d.usage.runUsage(runId),
+      d.store.getRun(runId),
+    ]);
+    const final: RunStatus = hardStop ?? serpStatus ?? ((run?.errors.length ?? 0) > 0 ? "completed_with_errors" : "completed");
+    await d.store.patchRun(runId, {
+      status: final,
+      endedAt: d.now(),
+      counts,
+      serpCallsUsed: credits,
+      serpCallsByTier: byTier,
+      modelCalls: usage.calls,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      estimatedCostUsd: usage.costUsd,
+    });
+    return final;
+  });
+  return { outcome: "finished", runId, runKey: params.runKey, status, resumed };
+}
