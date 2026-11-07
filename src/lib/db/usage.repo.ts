@@ -33,6 +33,25 @@ export class MongoUsageStore implements UsageStore {
     return { calls: rows[0]?.calls ?? 0, costUsd: rows[0]?.costUsd ?? 0 };
   }
 
+  async runUsage(runId: string): Promise<{ calls: number; inputTokens: number; outputTokens: number; costUsd: number }> {
+    const rows = await this.col
+      .aggregate<{ calls: number; inputTokens: number; outputTokens: number; costUsd: number }>([
+        { $match: { siteId: this.siteId, runId, status: { $ne: "refused_oversize" } } },
+        {
+          $group: {
+            _id: null,
+            calls: { $sum: 1 },
+            inputTokens: { $sum: "$inputTokens" },
+            outputTokens: { $sum: "$outputTokens" },
+            costUsd: { $sum: "$estimatedCostUsd" },
+          },
+        },
+      ])
+      .toArray();
+    const r = rows[0];
+    return { calls: r?.calls ?? 0, inputTokens: r?.inputTokens ?? 0, outputTokens: r?.outputTokens ?? 0, costUsd: r?.costUsd ?? 0 };
+  }
+
   async lastCallAt(): Promise<Date | null> {
     const row = await this.col
       .find({ siteId: this.siteId, status: { $ne: "refused_oversize" } })
