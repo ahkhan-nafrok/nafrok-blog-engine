@@ -3,7 +3,9 @@ import { newId } from "@/lib/ids";
 import {
   ScreeningDoc,
   TopicDoc,
+  type Evidence,
   type RegistryResult,
+  type ScreeningRuleId,
   type SourceRef,
   type TopicType,
 } from "@/schemas";
@@ -40,11 +42,17 @@ export type ScreenArgs = {
   thresholds: RegistryThresholds & { stopwords: readonly string[] };
   /** pipeline.freshnessWindowDays: trending topics expire this many days after discovery. */
   trendingExpiryDays: number;
+  /**
+   * Step A5 rule filters, run BEFORE registration so screened-out candidates never enter `topics`.
+   * Return an X-rule id to reject the candidate. The screening row keeps verdict "OK" (the registry had no objection)
+   * and carries the X rule in `ruleId`.
+   */
+  prefilter?: (keyword: string) => ScreeningRuleId | null;
   now?: Date;
   makeId?: () => string;
 };
 
-type Group = { normKey: string; keyword: string; type: TopicType; clusterKey?: string; sources: SourceRef[] };
+type Group = { normKey: string; keyword: string; type: TopicType; clusterKey?: string; sources: SourceRef[]; evidence: Evidence[] };
 
 const bump = (counts: Record<string, number>, key: string, by = 1) => {
   counts[key] = (counts[key] ?? 0) + by;
@@ -76,12 +84,14 @@ export async function screenAndRegister(args: ScreenArgs): Promise<ScreenResult>
         type: c.type,
         ...(c.clusterKey ? { clusterKey: c.clusterKey } : {}),
         sources: [c.source],
+        evidence: [...(c.evidence ?? [])],
       });
       continue;
     }
     bump(counts, "merged_in_batch");
     if (TYPE_PRECEDENCE.indexOf(c.type) < TYPE_PRECEDENCE.indexOf(g.type)) g.type = c.type;
     g.sources.push(c.source);
+    if (c.evidence) g.evidence.push(...c.evidence);
   }
 
   // A4: screen in order. Survivors join the working list as in-flight topics (rule R7), so later
@@ -106,9 +116,18 @@ export async function screenAndRegister(args: ScreenArgs): Promise<ScreenResult>
   const OK_RESULT: RegistryResult = { verdict: "OK", ruleId: "NONE", matchedTopicIds: [], similarity: null };
 
   for (const g of groups.values()) {
-    // Resume safety: this run already registered this keyword (an Inngest step was retried).
+    const filtered = args.prefilter?.(g.keyword) ?? null;
+    if (filtered) {
+      bump(counts, `rejected_${filtered}`);
+      screenings.push(screeningFor(g, { ...OK_RESULT, ruleId: filtered }, false));
+      continue;
+    }
+
+    // Same run already registered this keyword: a retried step, or the same keyword reached again from another seed.
+    // Either way the new sources are merged (identical ones are skipped), so evidence strength counts every source kind.
     const own = working.find((t) => t.normKey === g.normKey && t.researchRunId === runId);
     if (own) {
+      await store.addSources({ id: own._id, sources: g.sources, evidence: g.evidence, at: now });
       const verdict = own.verdict ?? OK_RESULT;
       registered.push({ topicId: own._id, normKey: g.normKey, displayKeyword: g.keyword, verdict, origin: "already_registered" });
       screenings.push(screeningFor(g, verdict, true));
@@ -119,6 +138,9 @@ export async function screenAndRegister(args: ScreenArgs): Promise<ScreenResult>
     // A candidate whose labelling failed earlier is labelled again, not rejected as a duplicate of itself.
     const failedLabel = working.find((t) => t.normKey === g.normKey && t.status === "label_failed");
     if (failedLabel) {
+      await store.relabelTopic({ id: failedLabel._id, runId, sources: g.sources, at: now });
+      failedLabel.status = "candidate";
+      failedLabel.researchRunId = runId;
       registered.push({ topicId: failedLabel._id, normKey: g.normKey, displayKeyword: g.keyword, verdict: OK_RESULT, origin: "label_retry" });
       screenings.push(screeningFor(g, OK_RESULT, true));
       bump(counts, "label_retry");
@@ -168,7 +190,7 @@ export async function screenAndRegister(args: ScreenArgs): Promise<ScreenResult>
       ...(g.clusterKey ? { clusterKey: g.clusterKey } : {}),
       type: g.type,
       sources: g.sources,
-      evidence: [],
+      evidence: g.evidence,
       scoreBreakdown: [],
       scoreReasons: [],
       verdict: result,
