@@ -24,6 +24,11 @@ export class MemorySerpStore implements SerpStore {
         (f.since === undefined || l.startedAt >= f.since),
     ).length;
   }
+  async creditsByTier(runId: string) {
+    const out: Record<string, number> = {};
+    for (const l of this.logs) if (l.runId === runId && l.creditsCounted === 1) out[l.tier] = (out[l.tier] ?? 0) + 1;
+    return out;
+  }
   async lastOutcomes(runId: string, limit: number): Promise<SerpOutcome[]> {
     return this.logs
       .filter((l) => l.runId === runId && !l.cacheHit)
