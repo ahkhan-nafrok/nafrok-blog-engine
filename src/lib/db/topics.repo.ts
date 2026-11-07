@@ -1,5 +1,5 @@
 import type { Collection } from "mongodb";
-import type { RegistryResult, ScreeningDoc, SourceRef, TopicDoc } from "@/schemas";
+import type { Evidence, RegistryResult, ScreeningDoc, SourceRef, TopicDoc } from "@/schemas";
 import type { RegistryStore, RegistryTopic } from "@/tools/registry/types";
 
 export type TopicCollections = {
@@ -20,8 +20,8 @@ function isDuplicateKeyError(err: unknown): boolean {
  */
 export class MongoTopicStore implements RegistryStore {
   constructor(
-    private readonly cols: TopicCollections,
-    private readonly siteId: string,
+    protected readonly cols: TopicCollections,
+    protected readonly siteId: string,
   ) {}
 
   async loadExisting(): Promise<RegistryTopic[]> {
@@ -90,6 +90,47 @@ export class MongoTopicStore implements RegistryStore {
       },
     );
     return res.modifiedCount === 1;
+  }
+
+  async addSources(args: { id: string; sources: SourceRef[]; evidence: Evidence[]; at: Date }): Promise<void> {
+    const doc = await this.cols.topics.findOne(
+      { _id: args.id, siteId: this.siteId },
+      { projection: { sources: 1, evidence: 1 } },
+    );
+    if (!doc) return;
+    const sameSource = (x: SourceRef, y: SourceRef) =>
+      x.kind === y.kind && x.name === y.name && x.seedPhrase === y.seedPhrase && x.url === y.url;
+    const newSources = args.sources.filter((s, i, all) =>
+      !doc.sources.some((e) => sameSource(e, s)) && all.findIndex((o) => sameSource(o, s)) === i);
+    const newEvidence = args.evidence.filter(
+      (e) => !(doc.evidence ?? []).some((x) => x.kind === e.kind && x.source === e.source),
+    );
+    if (newSources.length === 0 && newEvidence.length === 0) return;
+    await this.cols.topics.updateOne(
+      { _id: args.id, siteId: this.siteId },
+      {
+        $set: { updatedAt: args.at },
+        $push: {
+          ...(newSources.length ? { sources: { $each: newSources } } : {}),
+          ...(newEvidence.length ? { evidence: { $each: newEvidence } } : {}),
+        },
+      },
+    );
+  }
+
+  async relabelTopic(args: { id: string; runId: string; sources: SourceRef[]; at: Date }): Promise<boolean> {
+    const res = await this.cols.topics.updateOne(
+      { _id: args.id, siteId: this.siteId, status: "label_failed" },
+      {
+        $set: { status: "candidate", researchRunId: args.runId, updatedAt: args.at },
+        $push: {
+          statusHistory: { from: "label_failed", to: "candidate", at: args.at, by: "system", note: "labelling retried" },
+        },
+      },
+    );
+    if (res.modifiedCount !== 1) return false;
+    await this.addSources({ id: args.id, sources: args.sources, evidence: [], at: args.at });
+    return true;
   }
 
   async recordScreenings(docs: ScreeningDoc[]): Promise<void> {
