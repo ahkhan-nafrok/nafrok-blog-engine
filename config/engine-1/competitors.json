@@ -1,5 +1,11 @@
 {
-  "version": 1,
-  "description": "Competitor names and sitemap URLs. EMPTY until you name 3 to 5 competitors (file 03, Part G, question 4).",
-  "competitors": []
+  "version": 2,
+  "description": "STARTER competitors: Bangalore software firms that sell ERP, CRM or custom software to businesses. Chosen from search results on 2026-11-08. SITEMAP URLS ARE GUESSES (not yet opened): open each in a browser; if one is a 404, find the real one in https://<domain>/robots.txt and fix it. A failing sitemap does not stop a run, it adds an entry to the run's errors.",
+  "competitors": [
+    { "name": "Webomindapps", "sitemapUrls": ["https://www.webomindapps.com/sitemap.xml"] },
+    { "name": "IndGlobal", "sitemapUrls": ["https://indglobal.in/sitemap_index.xml"] },
+    { "name": "CloudHouse Technologies", "sitemapUrls": ["https://cloudhousetechnologies.com/sitemap.xml"] },
+    { "name": "GoodWorkLabs", "sitemapUrls": ["https://goodworklabs.com/sitemap_index.xml"] },
+    { "name": "Zinavo", "sitemapUrls": ["https://www.zinavo.com/sitemap.xml"] }
+  ]
 }
