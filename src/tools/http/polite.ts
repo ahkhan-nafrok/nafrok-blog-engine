@@ -173,16 +173,32 @@ export class PoliteHttp {
     }
   }
 
+  /**
+   * robots.txt is fetched with the same redirect rules as pages: up to MAX_REDIRECTS hops, each re-checked
+   * (http(s) only, no private addresses). A bare domain that redirects to www, or http to https, is normal.
+   * Anything unclear (loop, missing Location, 5xx, 401/403, network error) still means "do not fetch".
+   */
   private async loadRobots(origin: string): Promise<RobotsRules | "deny"> {
     try {
-      const res = await this.request(new URL("/robots.txt", origin), "text/plain");
-      if (res.status === 404 || res.status === 410) {
+      let target = new URL("/robots.txt", origin);
+      for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+        const res = await this.request(target, "text/plain");
+        if (res.status >= 300 && res.status < 400) {
+          const location = res.headers.get("location");
+          await res.body?.cancel();
+          if (!location || hop === MAX_REDIRECTS) return "deny";
+          target = assertPublicHttpUrl(new URL(location, target).toString());
+          continue;
+        }
+        if (res.status === 404 || res.status === 410) {
+          await res.body?.cancel();
+          return { allow: [], disallow: [] };
+        }
+        if (res.status >= 200 && res.status < 300) return parseRobots(await this.readCapped(res), this.limits.userAgent);
         await res.body?.cancel();
-        return { allow: [], disallow: [] };
+        return "deny"; // 5xx or 401/403: assume not allowed rather than guess
       }
-      if (res.status >= 200 && res.status < 300) return parseRobots(await this.readCapped(res), this.limits.userAgent);
-      await res.body?.cancel();
-      return "deny"; // 5xx or 401/403: assume not allowed rather than guess
+      return "deny";
     } catch {
       return "deny";
     }
