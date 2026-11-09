@@ -31,7 +31,8 @@
     "smoke:azure": "tsx --env-file=.env.local scripts/smoke-azure.mts",
     "model:smoke": "tsx --env-file=.env.local scripts/model-smoke.mts",
     "settings:set": "tsx --env-file=.env.local scripts/settings-set.mts",
-    "research:run": "tsx --env-file=.env.local scripts/research-run.mts"
+    "research:run": "tsx --env-file=.env.local scripts/research-run.mts",
+    "research:show": "tsx --env-file=.env.local scripts/research-show.mts"
   },
   "dependencies": {
     "cheerio": "1.2.0",
