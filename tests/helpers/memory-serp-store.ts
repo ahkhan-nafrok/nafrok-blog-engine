@@ -1,5 +1,5 @@
 import type { SearchLogDoc, SerpCacheDoc, SerpOutcome, SerpTier } from "@/schemas";
-import type { SerpStore } from "@/tools/serp/gateway";
+import { queryOutcomes, type SerpStore } from "@/tools/serp/gateway";
 
 /** In-memory SerpStore for unit tests. Mirrors MongoSerpStore semantics. */
 export class MemorySerpStore implements SerpStore {
@@ -35,5 +35,12 @@ export class MemorySerpStore implements SerpStore {
       .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
       .slice(0, limit)
       .map((l) => l.outcome);
+  }
+  async lastQueryOutcomes(runId: string, limit: number, since?: Date): Promise<SerpOutcome[]> {
+    const rows = this.logs
+      .filter((l) => l.runId === runId && !l.cacheHit && (since === undefined || l.startedAt >= since))
+      .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+      .slice(0, limit * 3);
+    return queryOutcomes(rows).slice(0, limit);
   }
 }
