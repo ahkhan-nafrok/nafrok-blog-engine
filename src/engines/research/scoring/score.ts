@@ -5,6 +5,8 @@ import type { Engine1Config } from "@/schemas/config";
 export const MIN_SHORTLIST_RELEVANCE = 3;
 /** Business value for a keyword that carries no seed priority (competitor and feed candidates). */
 const NEUTRAL_BUSINESS_VALUE = 0.3;
+/** At most this many shortlisted topics may come from the same seed phrase (keeps one theme from filling the list). */
+export const MAX_PER_CLUSTER = 2;
 
 type ScoreFactor = TopicDoc["scoreBreakdown"][number];
 export type ScoringConfig = Engine1Config["thresholds"]["scoring"];
@@ -45,7 +47,7 @@ export function scoreTopic(t: Scorable, cfg: ScoringConfig, opts: { assumeCompet
     reasons.push(`${t.competitionProxy.heavyDomainCount} heavy domain(s) in the top results (proxy, not measured difficulty)`);
   } else if (opts.assumeCompetition !== undefined) {
     competition = opts.assumeCompetition;
-  } else reasons.push("Competition not measured (no SERP evidence): counts as 0");
+  } else reasons.push("Competition not measured (no SERP evidence): counts as 0 and ranks after measured topics");
 
   const priorities = t.sources.flatMap((s) => (s.priority ? [s.priority] : []));
   const business = priorities.length ? Math.max(...priorities) / 5 : NEUTRAL_BUSINESS_VALUE;
@@ -78,4 +80,38 @@ export function rankByScore<T extends { score: number; relevance?: number | unde
   return [...items].sort(
     (a, b) => b.score - a.score || (b.relevance ?? 0) - (a.relevance ?? 0) || a.displayKeyword.localeCompare(b.displayKeyword),
   );
+}
+
+/** Theme a topic belongs to: the seed phrase it grew from, or its own id when it came from a competitor, feed or import. */
+export function clusterOf(t: Pick<TopicDoc, "_id" | "sources">): string {
+  const seed = t.sources.find((s) => s.seedPhrase)?.seedPhrase;
+  return seed ? seed.toLowerCase().replace(/\s+/g, " ").trim() : t._id;
+}
+
+export type ShortlistItem = {
+  id: string;
+  score: number;
+  relevance?: number | undefined;
+  displayKeyword: string;
+  /** true when the topic has real SERP evidence (a competition proxy). */
+  measured: boolean;
+  cluster: string;
+};
+
+/**
+ * Step A9 selection: measured topics first (by score), unmeasured topics only fill the remaining slots,
+ * and no cluster may take more than `maxPerCluster` slots. Deterministic. Returns topic ids.
+ */
+export function selectShortlist(items: ShortlistItem[], size: number, maxPerCluster: number = MAX_PER_CLUSTER): string[] {
+  const ordered = [...rankByScore(items.filter((i) => i.measured)), ...rankByScore(items.filter((i) => !i.measured))];
+  const perCluster = new Map<string, number>();
+  const out: string[] = [];
+  for (const item of ordered) {
+    if (out.length >= size) break;
+    const used = perCluster.get(item.cluster) ?? 0;
+    if (used >= maxPerCluster) continue;
+    perCluster.set(item.cluster, used + 1);
+    out.push(item.id);
+  }
+  return out;
 }
