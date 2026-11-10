@@ -8,47 +8,16 @@ import {
   startOfMonthUtc,
   startOfWeekUtc,
   type SerpGatewayConfig,
-  type SerpStore,
 } from "@/tools/serp/gateway";
 import {
   SerpProviderError,
   type SearchAdapter,
   type SerpResponse,
 } from "@/tools/serp/types";
-import type { SearchLogDoc, SerpCacheDoc, SerpOutcome, SerpTier } from "@/schemas";
+import type { SerpTier } from "@/schemas";
+import { MemorySerpStore } from "../helpers/memory-serp-store";
 
 const NOW = new Date("2026-11-04T10:00:00Z"); // a Wednesday
-
-class MemoryStore implements SerpStore {
-  cache = new Map<string, SerpCacheDoc>();
-  logs: SearchLogDoc[] = [];
-  async getCache(key: string, now: Date) {
-    const d = this.cache.get(key);
-    return d && d.expiresAt > now ? d : null;
-  }
-  async putCache(doc: SerpCacheDoc) {
-    this.cache.set(doc._id, doc);
-  }
-  async logAttempt(doc: SearchLogDoc) {
-    this.logs.push(doc);
-  }
-  async creditsUsed(f: { runId?: string; tier?: SerpTier; since?: Date }) {
-    return this.logs.filter(
-      (l) =>
-        l.creditsCounted === 1 &&
-        (f.runId === undefined || l.runId === f.runId) &&
-        (f.tier === undefined || l.tier === f.tier) &&
-        (f.since === undefined || l.startedAt >= f.since),
-    ).length;
-  }
-  async lastOutcomes(runId: string, limit: number): Promise<SerpOutcome[]> {
-    return this.logs
-      .filter((l) => l.runId === runId && !l.cacheHit)
-      .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
-      .slice(0, limit)
-      .map((l) => l.outcome);
-  }
-}
 
 const okResponse = (query: string, results = 1): SerpResponse => ({
   query,
@@ -74,7 +43,7 @@ function setup(
 ) {
   const limits = structuredClone(loadEngine1Config().limits.serp);
   limitsOver(limits);
-  const store = new MemoryStore();
+  const store = new MemorySerpStore();
   let calls = 0;
   let clock = NOW.getTime();
   const adapter: SearchAdapter = {
