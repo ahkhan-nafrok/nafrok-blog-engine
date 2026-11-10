@@ -1,7 +1,7 @@
 import type { Collection, Filter } from "mongodb";
 import type { SearchLogDoc, SerpCacheDoc, SerpOutcome, SerpTier } from "@/schemas";
 import type { SerpStore } from "@/tools/serp/gateway";
-import { startOfMonthUtc, startOfWeekUtc } from "@/tools/serp/gateway";
+import { queryOutcomes, startOfMonthUtc, startOfWeekUtc } from "@/tools/serp/gateway";
 
 export type SerpCollections = {
   serpCache: Collection<SerpCacheDoc>;
@@ -37,6 +37,7 @@ export class MongoSerpStore implements SerpStore {
     return this.cols.searchLogs.countDocuments(f);
   }
 
+  /** Raw outcome of the most recent live attempts (one row per attempt). Kept for diagnostics and tests. */
   async lastOutcomes(runId: string, limit: number): Promise<SerpOutcome[]> {
     const rows = await this.cols.searchLogs
       .find({ siteId: this.siteId, runId, cacheHit: false })
@@ -44,6 +45,19 @@ export class MongoSerpStore implements SerpStore {
       .limit(limit)
       .toArray();
     return rows.map((r) => r.outcome);
+  }
+
+  /** One outcome per QUERY (a retried query counts once), newest first, only attempts at or after `since`. Used by the breaker. */
+  async lastQueryOutcomes(runId: string, limit: number, since?: Date): Promise<SerpOutcome[]> {
+    const filter: Filter<SearchLogDoc> = { siteId: this.siteId, runId, cacheHit: false };
+    if (since !== undefined) filter.startedAt = { $gte: since };
+    // A query is at most 2 attempts, so limit * 3 rows always cover `limit` queries.
+    const rows = await this.cols.searchLogs
+      .find(filter)
+      .sort({ startedAt: -1 })
+      .limit(limit * 3)
+      .toArray();
+    return queryOutcomes(rows).slice(0, limit);
   }
 
   /** Live calls per tier for one run (written to researchRuns.serpCallsByTier). */
