@@ -52,9 +52,26 @@ export interface SerpStore {
   logAttempt(doc: SearchLogDoc): Promise<void>;
   /** Number of counted (live) attempts matching the filter. */
   creditsUsed(filter: { runId?: string; tier?: SerpTier; since?: Date }): Promise<number>;
-  /** Outcomes of the most recent live attempts of a run, newest first. Cache hits are excluded. */
-  lastOutcomes(runId: string, limit: number): Promise<SerpOutcome[]>;
+  /**
+   * Final outcome of the most recent live QUERIES of a run, newest first, only attempts at or after `since`.
+   * A query that failed and was retried counts once (see queryOutcomes). Cache hits are excluded.
+   */
+  lastQueryOutcomes(runId: string, limit: number, since?: Date): Promise<SerpOutcome[]>;
 }
+
+/**
+ * Collapses live attempts (newest first) into one outcome per query.
+ * A query ends at attempt 2 (the single retry), or at attempt 1 when that was not a transient failure.
+ * An attempt 1 that failed transiently is not final: its retry is the real outcome.
+ */
+export function queryOutcomes(rows: ReadonlyArray<{ attempt: number; outcome: SerpOutcome }>): SerpOutcome[] {
+  return rows
+    .filter((r) => r.attempt === 2 || (r.attempt === 1 && r.outcome !== "transient"))
+    .map((r) => r.outcome);
+}
+
+/** Failures older than this no longer count towards the breaker, so a resumed run can try again after a cool-down. */
+export const BREAKER_WINDOW_MS = 10 * 60_000;
 
 export type SerpGatewayConfig = {
   siteId: string;
@@ -66,6 +83,8 @@ export type SerpGatewayConfig = {
   /** From runtime settings. null means "not set" and is treated as ZERO (fail closed). */
   weeklyCap: number | null;
   monthlyCap: number | null;
+  /** Defaults to BREAKER_WINDOW_MS. */
+  breakerWindowMs?: number | undefined;
 };
 
 export type SerpGatewayDeps = {
@@ -317,11 +336,17 @@ export class SerpGateway {
     }
   }
 
+  /** Trips after `failureBreaker` consecutive failed QUERIES (a retried query counts once) inside the time window. */
   private async assertBreaker(runId: string): Promise<void> {
     const n = this.deps.config.limits.failureBreaker;
-    const last = await this.deps.store.lastOutcomes(runId, n);
+    const windowMs = this.deps.config.breakerWindowMs ?? BREAKER_WINDOW_MS;
+    const since = new Date(this.now().getTime() - windowMs);
+    const last = await this.deps.store.lastQueryOutcomes(runId, n, since);
     if (last.length >= n && last.every((o) => FAILURES.has(o))) {
-      throw new SerpBudgetError("breaker", `${n} consecutive failed attempts`);
+      throw new SerpBudgetError(
+        "breaker",
+        `${n} consecutive failed queries in the last ${Math.round(windowMs / 60_000)} minutes`,
+      );
     }
   }
 
