@@ -39,6 +39,11 @@ export const INDEXES: Record<
     { key: { topicId: 1, packetVersion: -1 }, name: "uniq_topic_version", unique: true },
     { key: { siteId: 1, createdAt: -1 }, name: "site_created" },
   ],
+  topicReviews: [
+    // One judgement per topic per reviewer (the _id already encodes this; the index is a second guard).
+    { key: { siteId: 1, topicId: 1, reviewer: 1 }, name: "uniq_site_topic_reviewer", unique: true },
+    { key: { siteId: 1, runId: 1, stratum: 1 }, name: "site_run_stratum" },
+  ],
   usageLogs: [
     { key: { siteId: 1, createdAt: -1 }, name: "site_created" },
     { key: { runId: 1 }, name: "by_run", partialFilterExpression: { runId: { $type: "string" } } },
