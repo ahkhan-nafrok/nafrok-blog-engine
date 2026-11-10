@@ -5,7 +5,7 @@ import { runStatusForBudgetReason, type BudgetReason } from "@/tools/serp/gatewa
 import { screenAndRegister } from "@/tools/registry/screen";
 import type { RawCandidate } from "@/tools/registry/types";
 import { LabelStop, labelBatch } from "../labelling/label";
-import { isShortlistable, rankByScore, scoreTopic } from "../scoring/score";
+import { clusterOf, isShortlistable, rankByScore, scoreTopic, selectShortlist } from "../scoring/score";
 import { candidatesFromFeed, candidatesFromSerp, candidatesFromSitemap } from "./candidates";
 import { evidenceFromSerp } from "./evidence";
 import type { DepsFactory, PhaseADeps, StepApi } from "./ports";
@@ -87,6 +87,8 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
 
   let hardStop: Stop["stop"];
   let serpStatus: RunStatus | null = null;
+  /** True when some SERP query failed without tripping the breaker. The run then ends resumable, never `completed`. */
+  let serpGaps = false;
   const stopped = () => hardStop !== undefined;
   const noteSerp = (reason: BudgetReason | null) => {
     if (reason && !serpStatus) serpStatus = runStatusForBudgetReason(reason);
@@ -115,10 +117,10 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
     for (const [i, indexes] of seedBatches.entries()) {
       if (stopped()) break;
       const useSerp = serpStatus === null;
-      const r = await steps.run(`collect-seeds-${i}`, async (): Promise<Stop & { live: number; stoppedBy: BudgetReason | null }> => {
+      const r = await steps.run(`collect-seeds-${i}`, async (): Promise<Stop & { live: number; failed: number; stoppedBy: BudgetReason | null }> => {
         const d = await makeDeps();
         const paused = await pausedNow(d);
-        if (paused.stop) return { ...paused, live: 0, stoppedBy: null };
+        if (paused.stop) return { ...paused, live: 0, failed: 0, stoppedBy: null };
         const seeds = indexes.flatMap((ix) => {
           const s = d.config.seeds.seeds[ix];
           return s ? [{ phrase: s.phrase, type: s.type, priority: s.priority }] : [];
@@ -129,9 +131,14 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
         const byQuery = new Map(batch.entries.map((e) => [e.query, e.response]));
         const candidates = seeds.flatMap((s) => candidatesFromSerp(s, byQuery.get(s.phrase) ?? null, d.now()));
         await screenAndRegister(screenArgs(d, runId, candidates));
-        return { live: batch.entries.filter((e) => e.response && !e.fromCache).length, stoppedBy: batch.stoppedBy };
+        return {
+          live: batch.entries.filter((e) => e.response && !e.fromCache).length,
+          failed: batch.entries.filter((e) => !e.response).length,
+          stoppedBy: batch.stoppedBy,
+        };
       });
       if (r.stop) hardStop = r.stop;
+      if (r.failed > 0) serpGaps = true;
       noteSerp(r.stoppedBy);
       if (!stopped() && r.live > 0 && i < seedBatches.length - 1) await steps.sleep(`gap-seeds-${i}`, cfgNow.gapMs);
     }
@@ -219,11 +226,21 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
       const targets = await steps.run("evidence-targets", async () => {
         const d = await makeDeps();
         const cfg = d.config.thresholds.scoring;
+        // Rank the top N by provisional score, then keep only those still unmeasured. On a resume the topics
+        // that already have evidence (or are already shortlisted) are included in the ranking but not fetched
+        // again, so a resume fills the gaps and never reaches past the original top N.
         const ranked = (await d.store.topicsForRun(runId))
-          .filter((t) => t.status === "candidate" && isShortlistable(t))
-          .map((t) => ({ t, score: scoreTopic(t, cfg, { assumeCompetition: 0.5 }).score }));
-        return rankByScore(ranked.map((x) => ({ id: x.t._id, displayKeyword: x.t.displayKeyword, relevance: x.t.relevance, score: x.score })))
+          .filter((t) => (t.status === "candidate" || t.status === "shortlisted") && isShortlistable(t))
+          .map((t) => ({
+            id: t._id,
+            displayKeyword: t.displayKeyword,
+            relevance: t.relevance,
+            score: scoreTopic(t, cfg, { assumeCompetition: 0.5 }).score,
+            measured: t.competitionProxy !== undefined,
+          }));
+        return rankByScore(ranked)
           .slice(0, cfgNow.evidenceTopN)
+          .filter((x) => !x.measured)
           .map((x) => x.id);
       });
       for (const [i, ids] of chunk(targets, cfgNow.batchSize).entries()) {
@@ -251,6 +268,8 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
           return { saved, failed, stoppedBy: batch.stoppedBy, live: batch.entries.filter((e) => e.response && !e.fromCache).length };
         });
         if (r.stop) hardStop = r.stop;
+        // A failed query must not stop later batches (only a breaker or cap does, via serpStatus); it only marks the run incomplete.
+        if (r.failed > 0) serpGaps = true;
         noteSerp(r.stoppedBy);
         if (!stopped() && r.live > 0 && i < chunk(targets, cfgNow.batchSize).length - 1) await steps.sleep(`gap-evidence-${i}`, cfgNow.gapMs);
       }
@@ -266,8 +285,18 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
         );
         const scored = topics.map((t) => ({ t, ...scoreTopic(t, cfg) }));
         await d.store.saveScores(scored.map((s) => ({ id: s.t._id, score: s.score, breakdown: s.breakdown, reasons: s.reasons })), d.now());
-        const eligible = scored.filter((s) => isShortlistable(s.t)).map((s) => ({ id: s.t._id, score: s.score, relevance: s.t.relevance, displayKeyword: s.t.displayKeyword }));
-        const ids = rankByScore(eligible).slice(0, cfgNow.shortlistSize).map((x) => x.id);
+        const eligible = scored
+          .filter((s) => isShortlistable(s.t))
+          .map((s) => ({
+            id: s.t._id,
+            score: s.score,
+            relevance: s.t.relevance,
+            displayKeyword: s.t.displayKeyword,
+            measured: s.t.competitionProxy !== undefined,
+            cluster: clusterOf(s.t),
+          }));
+        // Measured topics first, at most MAX_PER_CLUSTER per seed theme (see scoring/score.ts).
+        const ids = selectShortlist(eligible, cfgNow.shortlistSize);
         await d.store.applyShortlist(runId, ids, d.now());
         return { scored: scored.length, shortlisted: ids.length };
       });
@@ -291,7 +320,8 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
       d.usage.runUsage(runId),
       d.store.getRun(runId),
     ]);
-    const final: RunStatus = hardStop ?? serpStatus ?? ((run?.errors.length ?? 0) > 0 ? "completed_with_errors" : "completed");
+    const final: RunStatus =
+      hardStop ?? serpStatus ?? (serpGaps ? "partial_serp_failure" : (run?.errors.length ?? 0) > 0 ? "completed_with_errors" : "completed");
     await d.store.patchRun(runId, {
       status: final,
       endedAt: d.now(),
@@ -307,3 +337,4 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
   });
   return { outcome: "finished", runId, runKey: params.runKey, status, resumed };
 }
+
