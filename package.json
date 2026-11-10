@@ -32,7 +32,10 @@
     "model:smoke": "tsx --env-file=.env.local scripts/model-smoke.mts",
     "settings:set": "tsx --env-file=.env.local scripts/settings-set.mts",
     "research:run": "tsx --env-file=.env.local scripts/research-run.mts",
-    "research:show": "tsx --env-file=.env.local scripts/research-show.mts"
+    "research:show": "tsx --env-file=.env.local scripts/research-show.mts",
+      "review:export": "tsx --env-file=.env.local scripts/review-export.mts",
+    "review:import": "tsx --env-file=.env.local scripts/review-import.mts",
+    "review:report": "tsx --env-file=.env.local scripts/review-report.mts"
   },
   "dependencies": {
     "cheerio": "1.2.0",
