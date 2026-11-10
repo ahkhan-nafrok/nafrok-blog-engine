@@ -60,7 +60,11 @@ export function phraseFromUrl(loc: string): string | null {
   return n >= 2 && n <= 15 && !/^(tag|category|author|page)\b/.test(phrase) ? phrase : null;
 }
 
-/** New competitor posts (lastmod inside the freshness window). Undated URLs are skipped. Newest 50 only. */
+/**
+ * New competitor posts (lastmod inside the freshness window). Undated URLs are skipped. Newest 50 only.
+ * Typed `evergreen`: a recent lastmod does not make a topic trending. The source stays `competitor_sitemap`
+ * and still counts as an independent source for evidence strength.
+ */
 export function candidatesFromSitemap(
   res: SitemapResult,
   competitorName: string,
@@ -74,7 +78,7 @@ export function candidatesFromSitemap(
     .flatMap((u) => {
       const keyword = phraseFromUrl(u.loc);
       return keyword
-        ? [{ keyword, type: "trending" as const, source: { kind: "competitor_sitemap" as const, name: competitorName, url: u.loc, seenAt: now } }]
+        ? [{ keyword, type: "evergreen" as const, source: { kind: "competitor_sitemap" as const, name: competitorName, url: u.loc, seenAt: now } }]
         : [];
     })
     .slice(0, 50);
