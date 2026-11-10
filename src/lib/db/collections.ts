@@ -7,6 +7,7 @@ import type {
   SerpCacheDoc,
   TopicDoc,
   TopicPacket,
+  TopicReviewDoc,
   UsageLogDoc,
 } from "@/schemas";
 import { getDb } from "./client";
@@ -16,6 +17,7 @@ export const COLLECTION_NAMES = {
   topics: "topics",
   screenings: "screenings",
   topicPackets: "topicPackets",
+  topicReviews: "topicReviews",
   usageLogs: "usageLogs",
   serpCache: "serpCache",
   searchLogs: "searchLogs",
@@ -27,6 +29,7 @@ export type Collections = {
   topics: Collection<TopicDoc>;
   screenings: Collection<ScreeningDoc>;
   topicPackets: Collection<TopicPacket>;
+  topicReviews: Collection<TopicReviewDoc>;
   usageLogs: Collection<UsageLogDoc>;
   serpCache: Collection<SerpCacheDoc>;
   searchLogs: Collection<SearchLogDoc>;
@@ -39,6 +42,7 @@ export function collectionsFor(db: Db): Collections {
     topics: db.collection(COLLECTION_NAMES.topics),
     screenings: db.collection(COLLECTION_NAMES.screenings),
     topicPackets: db.collection(COLLECTION_NAMES.topicPackets),
+    topicReviews: db.collection(COLLECTION_NAMES.topicReviews),
     usageLogs: db.collection(COLLECTION_NAMES.usageLogs),
     serpCache: db.collection(COLLECTION_NAMES.serpCache),
     searchLogs: db.collection(COLLECTION_NAMES.searchLogs),
