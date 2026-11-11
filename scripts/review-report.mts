@@ -8,7 +8,7 @@
  * It states a result only when enough rows were judged (see MIN_JUDGED) and never changes any setting:
  * tuning weights, deny terms or heavy domains stays a human decision.
  */
-import { buildReport, formatReport, MIN_JUDGED, REVIEW_TARGET } from "@/engines/research/review";
+import { MIN_JUDGED, REVIEW_TARGET, buildReport, formatReport } from "@/engines/research/review/metrics";
 import { closeClient, getDb } from "@/lib/db/client";
 import { collectionsFor } from "@/lib/db/collections";
 import { MongoReviewStore } from "@/lib/db/review.repo";
