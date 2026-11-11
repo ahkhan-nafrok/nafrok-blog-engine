@@ -10,7 +10,8 @@
  */
 import { readFileSync } from "node:fs";
 import { clusterOf } from "@/engines/research/scoring/score";
-import { parseReviewCsv, type ReviewInput } from "@/engines/research/review";
+import { parseReviewCsv } from "@/engines/research/review/csv";
+import type { ReviewInput } from "@/engines/research/review/types";
 import { closeClient, getDb } from "@/lib/db/client";
 import { collectionsFor } from "@/lib/db/collections";
 import { MongoReviewStore } from "@/lib/db/review.repo";
