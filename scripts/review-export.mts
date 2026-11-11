@@ -11,7 +11,8 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { buildCsv, buildReviewSet, SAMPLE_DEFAULTS } from "@/engines/research/review";
+import { buildCsv } from "@/engines/research/review/csv";
+import { SAMPLE_DEFAULTS, buildReviewSet } from "@/engines/research/review/sample";
 import { closeClient, getDb } from "@/lib/db/client";
 import { collectionsFor } from "@/lib/db/collections";
 import { MongoReviewStore } from "@/lib/db/review.repo";
