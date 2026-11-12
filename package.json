@@ -33,8 +33,9 @@
     "settings:set": "tsx --env-file=.env.local scripts/settings-set.mts",
     "research:run": "tsx --env-file=.env.local scripts/research-run.mts",
     "research:show": "tsx --env-file=.env.local scripts/research-show.mts",
-      "review:export": "tsx --env-file=.env.local scripts/review-export.mts",
+    "review:export": "tsx --env-file=.env.local scripts/review-export.mts",
     "review:import": "tsx --env-file=.env.local scripts/review-import.mts",
+    "research:verify": "tsx --env-file=.env.local scripts/research-verify.mts",
     "review:report": "tsx --env-file=.env.local scripts/review-report.mts"
   },
   "dependencies": {
