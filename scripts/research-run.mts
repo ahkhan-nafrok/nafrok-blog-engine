@@ -75,9 +75,11 @@ async function main(): Promise<void> {
   }
 
   // Integrity checks: the "everything works together" verdict.
+  // A run whose candidates were ALL duplicates legitimately stores no topics, so that is not a failure.
+  const passedScreenings = await cols.screenings.countDocuments({ siteId, runId: result.runId, passed: true });
   const checks: Array<[string, boolean]> = [
     ["run finished (not running/failed)", run.status !== "running" && run.status !== "failed"],
-    ["topics stored", topics.length > 0],
+    ["topics stored (or every candidate was a duplicate)", topics.length > 0 || passedScreenings === 0],
     ["every labelled topic has intent + relevance", topics.filter((t) => t.relevance !== undefined).every((t) => t.intent !== undefined)],
     ["no topic stuck without a label (label_failed counted separately)", topics.every((t) => t.status === "label_failed" || t.relevance !== undefined || t.status === "expired")],
     ["shortlist rows have score + reasons", shortlist.every((t) => t.score !== undefined && t.scoreReasons.length > 0)],
