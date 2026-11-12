@@ -33,4 +33,19 @@ for (const [name, schema] of Object.entries(groups)) {
     } else throw e;
   }
 }
+
+// The pipeline builds the SERP adapter at the start of every step, so a wrong provider or a missing key
+// fails the WHOLE run, not only the search steps. Treat it as a failure here.
+try {
+  const serp = readEnv(serpEnvSchema);
+  if (serp.SERP_PROVIDER !== "brightdata") {
+    console.log(`FAIL  serp: SERP_PROVIDER must be "brightdata" (found "${serp.SERP_PROVIDER}"); every pipeline step would fail`);
+    failed = true;
+  } else if (!serp.SERP_API_KEY) {
+    console.log("FAIL  serp: SERP_API_KEY is empty while SERP_PROVIDER=brightdata");
+    failed = true;
+  }
+} catch {
+  /* already reported above */
+}
 process.exit(failed ? 1 : 0);
