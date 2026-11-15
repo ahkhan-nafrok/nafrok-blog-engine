@@ -57,6 +57,18 @@ export const capSeedEnvSchema = z.object({
   ),
 });
 
+/**
+ * The single admin identity for the dashboard (all engines). Values live only in the environment (Vercel + .env.local).
+ * If any is missing or too short, login is CLOSED (fail closed); nothing else in the engine is affected.
+ */
+export const authEnvSchema = z.object({
+  ADMIN_EMAIL: z.email(),
+  /** At least 12 characters. A long random passphrase is best; it is compared in constant time. */
+  ADMIN_PASSWORD: z.string().min(12),
+  /** Signs the session cookie. 32+ random characters. Changing it logs everyone out. */
+  AUTH_SECRET: z.string().min(32),
+});
+
 export type EnvSource = Record<string, string | undefined>;
 
 export class EnvError extends Error {
@@ -89,3 +101,4 @@ export function assertInngestKeysInProduction(source: EnvSource = process.env): 
   const missing = (["INNGEST_EVENT_KEY", "INNGEST_SIGNING_KEY"] as const).filter((k) => !ing[k]);
   if (missing.length) throw new EnvError(missing.map((k) => `${k}: required in production`));
 }
+
