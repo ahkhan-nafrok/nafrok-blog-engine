@@ -63,6 +63,11 @@ export const INDEXES: Record<
     // Keep 180 days of attempts (monthly cap needs about 31). Single-field TTL index on startedAt.
     { key: { startedAt: 1 }, name: "ttl_started", expireAfterSeconds: 15_552_000 },
   ],
+  authAttempts: [
+    // Wrong-password attempts only (see schemas/auth.ts). The lockout window is 15 minutes; rows are kept for 1 hour.
+    { key: { siteId: 1, key: 1, at: -1 }, name: "site_key_at" },
+    { key: { at: 1 }, name: "ttl_at", expireAfterSeconds: 3600 },
+  ],
 };
 
 export async function ensureIndexes(db: Db): Promise<Record<string, string[]>> {
@@ -72,3 +77,4 @@ export async function ensureIndexes(db: Db): Promise<Record<string, string[]>> {
   }
   return created;
 }
+
