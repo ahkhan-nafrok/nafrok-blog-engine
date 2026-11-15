@@ -1,5 +1,6 @@
 import type { Collection, Db } from "mongodb";
 import type {
+  LoginAttemptDoc,
   ResearchRunDoc,
   RuntimeSettings,
   ScreeningDoc,
@@ -21,6 +22,7 @@ export const COLLECTION_NAMES = {
   usageLogs: "usageLogs",
   serpCache: "serpCache",
   searchLogs: "searchLogs",
+  authAttempts: "authAttempts",
   config: "config",
 } as const;
 
@@ -33,6 +35,7 @@ export type Collections = {
   usageLogs: Collection<UsageLogDoc>;
   serpCache: Collection<SerpCacheDoc>;
   searchLogs: Collection<SearchLogDoc>;
+  authAttempts: Collection<LoginAttemptDoc>;
   config: Collection<RuntimeSettings>;
 };
 
@@ -46,6 +49,7 @@ export function collectionsFor(db: Db): Collections {
     usageLogs: db.collection(COLLECTION_NAMES.usageLogs),
     serpCache: db.collection(COLLECTION_NAMES.serpCache),
     searchLogs: db.collection(COLLECTION_NAMES.searchLogs),
+    authAttempts: db.collection(COLLECTION_NAMES.authAttempts),
     config: db.collection(COLLECTION_NAMES.config),
   };
 }
@@ -53,3 +57,4 @@ export function collectionsFor(db: Db): Collections {
 export async function getCollections(): Promise<Collections> {
   return collectionsFor(await getDb());
 }
+
