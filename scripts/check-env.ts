@@ -1,5 +1,6 @@
 // Prints which variables are valid or missing. NEVER prints values.
 import {
+  authEnvSchema,
   azureEnvSchema,
   capSeedEnvSchema,
   coreEnvSchema,
@@ -13,6 +14,7 @@ import {
 const groups = {
   core: coreEnvSchema,
   azure: azureEnvSchema,
+  auth: authEnvSchema,
   mongo: mongoEnvSchema,
   inngest: inngestEnvSchema,
   serp: serpEnvSchema,
@@ -26,7 +28,8 @@ for (const [name, schema] of Object.entries(groups)) {
     console.log(`OK    ${name}`);
   } catch (e) {
     if (e instanceof EnvError) {
-      const optionalGroup = name === "inngest" || name === "serp" || name === "capSeed";
+      // auth is only needed by the dashboard (Vercel); without it login stays closed, scripts still work.
+      const optionalGroup = name === "inngest" || name === "serp" || name === "capSeed" || name === "auth";
       console.log(`${optionalGroup ? "WARN" : "FAIL"}  ${name}`);
       for (const p of e.problems) console.log(`        - ${p}`);
       if (!optionalGroup) failed = true;
