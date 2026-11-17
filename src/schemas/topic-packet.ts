@@ -15,6 +15,24 @@ export const RiskFlag = z.enum([
   "time_sensitive",
   "thin_evidence",
 ]);
+export type RiskFlag = z.infer<typeof RiskFlag>;
+
+const HeadingItem = z.object({ level: z.number().int().min(1).max(3), text: z.string() });
+
+/**
+ * What the brief was built from, kept with the packet so every keyword, question and fact can be traced (Q6) and the
+ * human preview can show the competitor headings. Headings and short titles only, never body text (file 03, B14).
+ */
+export const PacketTrail = z.object({
+  serpQuery: z.string(),
+  serpRetrievedAt: z.date(),
+  relatedSearches: z.array(z.string()),
+  peopleAlsoAsk: z.array(z.string()),
+  pages: z.array(z.object({ url: z.url(), title: z.string(), headings: z.array(HeadingItem) })),
+  skipped: z.array(z.object({ url: z.string(), reason: z.string() })),
+  gate: z.object({ version: z.number().int().positive(), notes: z.array(z.string()) }),
+});
+export type PacketTrail = z.infer<typeof PacketTrail>;
 
 /**
  * Topic Packet v1: the handoff to Engines 2 and 3 (file 03, B10).
@@ -59,5 +77,6 @@ export const TopicPacket = z.object({
     }),
   }),
   registryVerdict: RegistryResult,
+  trail: PacketTrail.optional(),
 });
 export type TopicPacket = z.infer<typeof TopicPacket>;
