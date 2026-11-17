@@ -24,6 +24,22 @@ export const ScoreFactor = z.object({
   points: z.number().min(0).max(100),
 });
 
+/**
+ * State of the latest Phase B (brief) attempt, shown on the Briefs page. A failed attempt NEVER changes `status`:
+ * the topic stays `approved` and waits for a human to press the button again (file 03, B11: no automatic loops).
+ */
+export const BriefOutcome = z.enum(["ready", "gate_failed", "technical_failure", "budget_stopped", "rate_limited"]);
+export type BriefOutcome = z.infer<typeof BriefOutcome>;
+export const BriefState = z.object({
+  outcome: BriefOutcome,
+  at: z.date(),
+  reasons: z.array(z.string()),
+  packetVersion: z.number().int().positive().optional(),
+  /** The rejected packet as JSON text (cut off at 12000 characters), kept only so a failed gate can be inspected. */
+  candidateJson: z.string().optional(),
+});
+export type BriefState = z.infer<typeof BriefState>;
+
 /** One document per distinct topic. This collection IS the Topic Registry. */
 export const TopicDoc = z.object({
   _id: z.string(),
@@ -63,6 +79,7 @@ export const TopicDoc = z.object({
   timeSensitive: z.boolean().default(false),
   expiresAt: z.date().optional(),
   needsPrimarySource: z.boolean().default(false),
+  brief: BriefState.optional(),
 
   researchRunId: z.string(),
   createdAt: z.date(),
