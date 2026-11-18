@@ -7,8 +7,8 @@ export type NavItem = { href: string; label: string; engine: string };
 
 export const NAV: readonly NavItem[] = [
   { href: "/dashboard", label: "Dashboard", engine: "All engines" },
-  { href: "/briefs", label: "Briefs", engine: "Engine 1" },
   { href: "/topics", label: "Topics", engine: "Engine 1" },
+  { href: "/briefs", label: "Briefs", engine: "Engine 1" },
 ];
 
 export const SOON: readonly { label: string; engine: string }[] = [
