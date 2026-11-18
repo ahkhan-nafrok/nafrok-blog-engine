@@ -175,7 +175,7 @@ function DecidedRow({ item }: { item: TopicWithRun }) {
         <span className="text-xs text-neutral-500">{formatWhen(last?.at ?? t.updatedAt)}</span>
       </div>
       {last?.note ? <p className="mt-1 break-words text-sm text-neutral-600">“{last.note}”</p> : null}
-      {t.status === "approved" ? <p className="mt-1 text-xs text-neutral-500">Waiting for the Phase B brief (milestone M8).</p> : null}
+      {t.status === "approved" ? <p className="mt-1 text-xs text-neutral-500">Waiting for a brief. Open the Briefs page to build or read it.</p> : null}
       {reopenable ? (
         <form action={decideAction} className="mt-2 flex flex-wrap items-center gap-2">
           <input type="hidden" name="topicId" value={t._id} />
