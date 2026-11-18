@@ -77,6 +77,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const counts = await load("topic counts", async () => ({
     shortlisted: await cols.topics.countDocuments({ siteId, status: "shortlisted" }),
     approved: await cols.topics.countDocuments({ siteId, status: "approved" }),
+    briefsReady: await cols.topics.countDocuments({ siteId, status: "brief_ready" }),
   }));
 
   const paused = settings.ok ? settings.data.engine1Paused : null;
@@ -136,9 +137,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
         <Card title="Waiting on you">
           {counts.ok ? (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-4">
               <Stat label="Shortlisted" value={counts.data.shortlisted} hint="waiting for a decision" />
-              <Stat label="Approved" value={counts.data.approved} hint="waiting for the Phase B brief (M8)" />
+              <Stat label="Approved" value={counts.data.approved} hint="waiting for a brief" />
+              <Stat label="Briefs ready" value={counts.data.briefsReady} hint="waiting for your review" />
             </div>
           ) : (
             unavailable("Topic counts")
@@ -209,7 +211,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                       {run.errors.length ? <div className="mt-1 text-xs text-neutral-500">{run.errors.length} error(s)</div> : null}
                     </td>
                     <td className="py-2 pr-4 text-xs text-neutral-600">{formatWhen(run.startedAt)}</td>
-                    <td className="py-2 pr-4 tabular-nums">{run.counts["shortlisted"] ?? 0}</td>
+                    <td className="py-2 pr-4 tabular-nums">{run.counts["status_shortlisted"] ?? 0}</td>
                     <td className="py-2 pr-4 tabular-nums">{run.serpCallsUsed}</td>
                     <td className="py-2 pr-4 tabular-nums">
                       {run.modelCalls} / {money(run.estimatedCostUsd)}
