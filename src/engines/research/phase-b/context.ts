@@ -3,6 +3,7 @@ import { cleanWebText, findInjection } from "@/tools/text/untrusted";
 import type { Heading } from "@/tools/headings/types";
 import type { TopicDoc } from "@/schemas";
 import { normalizeForMatch } from "../quality-gate/text";
+import { promptHeadings } from "./clean";
 
 export const MAX_PAGES = 5;
 export const MAX_KEYWORD_CANDIDATES = 30;
@@ -46,9 +47,9 @@ export function buildBriefContext(topic: TopicDoc, serp: SerpSnapshot, pages: Pa
   const pageItems = pages.map((p, i) => {
     const id = `s${i + 1}`;
     pageById.set(id, p);
-    const headings = p.headings.slice(0, PROMPT_HEADINGS_PER_PAGE).map((h, j) => {
-      headingById.set(`${id}.h${j + 1}`, h.text);
-      return { id: `${id}.h${j + 1}`, text: h.text };
+    const headings = promptHeadings(p.headings, PROMPT_HEADINGS_PER_PAGE).map((text, j) => {
+      headingById.set(`${id}.h${j + 1}`, text);
+      return { id: `${id}.h${j + 1}`, text };
     });
     return { id, url: p.url, title: p.title, snippet: p.snippet, headings };
   });
