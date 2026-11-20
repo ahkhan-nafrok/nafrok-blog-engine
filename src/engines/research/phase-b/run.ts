@@ -9,6 +9,7 @@ import { runQualityGate, type GateSettings } from "../quality-gate/gate";
 import { siteKey } from "../quality-gate/text";
 import type { StepApi } from "../phase-a/ports";
 import { assemblePacket } from "./assemble";
+import { isNonArticleSite, stripTrackingParams } from "./clean";
 import { MAX_PAGES, buildBriefContext, type PageRead, type SerpSnapshot } from "./context";
 import { BriefOutput } from "./schema";
 import type { BriefDeps, BriefDepsFactory, BriefParams, BriefResult } from "./types";
@@ -23,23 +24,25 @@ type BriefStep =
   | { ok: false; kind: "paused" | "budget" | "rate_limited" | "failed"; reason: string };
 
 const NON_HTML_EXT = /\.(pdf|docx?|xlsx?|pptx?|zip|rar|png|jpe?g|gif|mp4|mp3)(\?|#|$)/i;
+/** Results tried to end up with MAX_PAGES readable pages: a page that cannot be read is replaced by the next site. */
+const MAX_CANDIDATES = 8;
 const MAX_STATE_REASONS = 12;
 const MAX_CANDIDATE_JSON = 12_000;
 
 /** Engines may only import types from src/lib/ai, so the error class is recognised by its name. */
 const isModelError = (e: unknown): e is ModelError => e instanceof Error && e.name === "ModelError" && "kind" in e;
 
-/** Pure. The first MAX_PAGES results from distinct sites, skipping our own site and files that are not web pages. */
-export function pickPages(results: SerpItem[], ownBaseUrl: string): SerpItem[] {
+/** Pure. The first `limit` results from distinct sites, skipping our own site, video/social sites and files that are not web pages. */
+export function pickPages(results: SerpItem[], ownBaseUrl: string, limit: number = MAX_PAGES): SerpItem[] {
   const own = siteKey(ownBaseUrl);
   const seen = new Set<string>();
   const out: SerpItem[] = [];
   for (const r of results) {
     const key = siteKey(r.domain || r.url);
-    if (!key || key === own || seen.has(key) || NON_HTML_EXT.test(r.url)) continue;
+    if (!key || key === own || seen.has(key) || isNonArticleSite(key) || NON_HTML_EXT.test(r.url)) continue;
     seen.add(key);
     out.push(r);
-    if (out.length >= MAX_PAGES) break;
+    if (out.length >= limit) break;
   }
   return out;
 }
@@ -113,10 +116,10 @@ export async function runPhaseB(makeDeps: BriefDepsFactory, steps: StepApi, para
   }
 
   // 2. Titles and H1 to H3 headings of the top results: one step per page, so a slow site costs one step, not the run.
-  const picks = pickPages(serp.results, loadEngine1Config().site.baseUrl); // config only: no database work between steps
+  const picks = pickPages(serp.results, loadEngine1Config().site.baseUrl, MAX_CANDIDATES); // config only: no database work between steps
   const pages: PageRead[] = [];
   const skipped: Array<{ url: string; reason: string }> = [];
-  for (let i = 0; i < picks.length; i++) {
+  for (let i = 0; i < picks.length && pages.length < MAX_PAGES; i++) {
     const pick = picks[i];
     if (!pick) continue;
     const page = await steps.run<PageStep>(`page-${i + 1}`, async () => {
@@ -126,7 +129,7 @@ export async function runPhaseB(makeDeps: BriefDepsFactory, steps: StepApi, para
       const snippet = cleanWebText(pick.snippet, 300);
       return {
         ok: true,
-        url: r.finalUrl,
+        url: stripTrackingParams(r.finalUrl),
         title: r.title || cleanWebText(pick.title, 160),
         domain: pick.domain,
         snippet: findInjection(snippet) ? "" : snippet,
