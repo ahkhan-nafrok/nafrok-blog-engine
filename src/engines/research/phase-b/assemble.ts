@@ -5,6 +5,7 @@ import { cleanWebText, findInjection } from "@/tools/text/untrusted";
 import { BRIEF_PROMPT_VERSION } from "../prompts/brief";
 import { GATE_VERSION } from "../quality-gate/gate";
 import { containsPhrase, normalizeForMatch, siteKey } from "../quality-gate/text";
+import { isUsableFact } from "./clean";
 import { keywordCandidates, type BriefContext, type PageRead, type SerpSnapshot } from "./context";
 import type { BriefOutput } from "./schema";
 
@@ -54,12 +55,25 @@ export function assemblePacket(a: AssembleArgs): { candidate: Record<string, unk
   const notes: string[] = [];
   const primary = topic.displayKeyword;
 
+  // Questions: People-also-ask and question-shaped related searches, exactly as Google showed them.
+  const candidates = keywordCandidates(a.serp);
+  const paaKeys = new Set(a.serp.paa.map((q) => normalizeForMatch(tidy(q, 140))));
+  const relatedQuestions = uniqueText(
+    [...candidates.filter((c) => paaKeys.has(normalizeForMatch(c))), ...candidates.filter((c) => QUESTION_START.test(c))],
+    140,
+    MAX_RELATED_QUESTIONS,
+  );
+
   // Secondary keywords: ids from the supplied candidates only.
   const picked = brief.secondaryKeywordIds.map((id) => ctx.keywordById.get(id.trim()));
   const unknownKw = picked.filter((x) => x === undefined).length;
   if (unknownKw) notes.push(`${unknownKw} secondary keyword id(s) were not in the supplied list and were dropped`);
+  const questionKeys = new Set(relatedQuestions.map(normalizeForMatch));
   const secondaryKeywords = uniqueText(
-    picked.filter((x): x is string => x !== undefined).filter((k) => normalizeForMatch(k) !== normalizeForMatch(primary)),
+    // A question already listed under relatedQuestions is not repeated as a secondary keyword.
+    picked
+      .filter((x): x is string => x !== undefined)
+      .filter((k) => normalizeForMatch(k) !== normalizeForMatch(primary) && !questionKeys.has(normalizeForMatch(k))),
     140,
     config.thresholds.qualityGate.secondaryKeywordsMax,
   );
@@ -72,27 +86,24 @@ export function assemblePacket(a: AssembleArgs): { candidate: Record<string, unk
   // Key facts: a quote must really appear in the title, snippet or headings of the source it cites.
   const keyFacts: Array<{ statement: string; sourceUrl: string; retrievedAt: Date }> = [];
   let droppedFacts = 0;
+  let weakFacts = 0;
   for (const f of brief.keyFacts) {
     const page = ctx.pageById.get(f.sourceId.trim());
     const quote = tidy(f.quote, MAX_FACT_CHARS + 1);
     const sourceText = page ? [page.title, page.snippet, ...page.headings.map((h) => h.text)] : [];
     const verbatim = !!page && quote.length >= 12 && quote.length <= MAX_FACT_CHARS && sourceText.some((t) => containsPhrase(t, quote));
+    if (verbatim && !isUsableFact(quote)) {
+      weakFacts++;
+      continue;
+    }
     if (!verbatim || keyFacts.some((k) => k.statement === quote)) {
       droppedFacts++;
       continue;
     }
     if (keyFacts.length < MAX_FACTS) keyFacts.push({ statement: quote, sourceUrl: page.url, retrievedAt: a.serp.retrievedAt });
   }
+  if (weakFacts) notes.push(`${weakFacts} key fact(s) were dropped: too short, a question, or a bare list rather than a statement`);
   if (droppedFacts) notes.push(`${droppedFacts} key fact(s) were dropped: the quote was not found in the source it cites`);
-
-  // Questions: People-also-ask and question-shaped related searches, exactly as Google showed them.
-  const candidates = keywordCandidates(a.serp);
-  const paaKeys = new Set(a.serp.paa.map((q) => normalizeForMatch(tidy(q, 140))));
-  const relatedQuestions = uniqueText(
-    [...candidates.filter((c) => paaKeys.has(normalizeForMatch(c))), ...candidates.filter((c) => QUESTION_START.test(c))],
-    140,
-    MAX_RELATED_QUESTIONS,
-  );
 
   const sources = a.pages.map((p) => ({ url: p.url, title: p.title || p.domain, retrievedAt: a.serp.retrievedAt }));
 
