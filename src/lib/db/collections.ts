@@ -11,6 +11,7 @@ import type {
   TopicReviewDoc,
   UsageLogDoc,
 } from "@/schemas";
+import type { ArticleDoc, ArticleRevisionDoc } from "@/schemas/writer/article";
 import { getDb } from "./client";
 
 export const COLLECTION_NAMES = {
@@ -24,6 +25,9 @@ export const COLLECTION_NAMES = {
   searchLogs: "searchLogs",
   authAttempts: "authAttempts",
   config: "config",
+  // Engine 2 (writer)
+  articles: "articles",
+  articleRevisions: "articleRevisions",
 } as const;
 
 export type Collections = {
@@ -37,6 +41,8 @@ export type Collections = {
   searchLogs: Collection<SearchLogDoc>;
   authAttempts: Collection<LoginAttemptDoc>;
   config: Collection<RuntimeSettings>;
+  articles: Collection<ArticleDoc>;
+  articleRevisions: Collection<ArticleRevisionDoc>;
 };
 
 export function collectionsFor(db: Db): Collections {
@@ -51,10 +57,13 @@ export function collectionsFor(db: Db): Collections {
     searchLogs: db.collection(COLLECTION_NAMES.searchLogs),
     authAttempts: db.collection(COLLECTION_NAMES.authAttempts),
     config: db.collection(COLLECTION_NAMES.config),
+    articles: db.collection(COLLECTION_NAMES.articles),
+    articleRevisions: db.collection(COLLECTION_NAMES.articleRevisions),
   };
 }
 
 export async function getCollections(): Promise<Collections> {
   return collectionsFor(await getDb());
 }
+
 
