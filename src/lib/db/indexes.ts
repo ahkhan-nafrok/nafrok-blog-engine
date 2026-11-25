@@ -68,6 +68,15 @@ export const INDEXES: Record<
     { key: { siteId: 1, key: 1, at: -1 }, name: "site_key_at" },
     { key: { at: 1 }, name: "ttl_at", expireAfterSeconds: 3600 },
   ],
+  // Engine 2 (writer). One article per topic in v1; one row per revision number.
+  articles: [
+    { key: { siteId: 1, topicId: 1 }, name: "uniq_site_topic", unique: true },
+    { key: { siteId: 1, status: 1, updatedAt: -1 }, name: "site_status_updated" },
+  ],
+  articleRevisions: [
+    { key: { articleId: 1, revision: -1 }, name: "uniq_article_revision", unique: true },
+    { key: { siteId: 1, createdAt: -1 }, name: "site_created" },
+  ],
 };
 
 export async function ensureIndexes(db: Db): Promise<Record<string, string[]>> {
@@ -77,4 +86,5 @@ export async function ensureIndexes(db: Db): Promise<Record<string, string[]>> {
   }
   return created;
 }
+
 
