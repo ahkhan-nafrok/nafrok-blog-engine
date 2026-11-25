@@ -1,0 +1,123 @@
+{
+  "_id": "pkt_top_400f9077-0679-4a4b-898a-6c4157d853d5_v1",
+  "packetVersion": 1,
+  "topicId": "top_400f9077-0679-4a4b-898a-6c4157d853d5",
+  "siteId": "nafrok",
+  "createdAt": "2026-11-22T22:10:22.246Z",
+  "models": [
+    "gpt-6-luna"
+  ],
+  "ruleVersions": {
+    "site": 1,
+    "seeds": 1,
+    "exclusions": 1,
+    "servicesMap": 1,
+    "thresholds": 1,
+    "limits": 6,
+    "feeds": 1,
+    "competitors": 3,
+    "heavyDomains": 1,
+    "qualityGate": 1,
+    "briefPrompt": 1
+  },
+  "workingTitle": "Sales Pipeline Template for Indian SMEs: Start in a Spreadsheet, Then Move to CRM",
+  "description": "For Indian SME owners and sales managers tracking prospects across spreadsheets, Tally and WhatsApp, this guide provides a practical Sales pipeline template and explains how to adapt it to the way their team sells. It must answer what fields to track, which stages to use, how to keep deal records current, and when a spreadsheet is no longer enough to move the process into a CRM. Keep the scope on a usable sales-opportunity tracker and a sensible CRM handoff, not a full sales playbook or a comparison of CRM products.",
+  "targetReader": "An Indian SME owner or sales manager whose team tracks prospects across spreadsheets, Tally and WhatsApp and is considering a CRM.",
+  "searchIntent": "transactional",
+  "funnelStage": "consideration",
+  "topicType": "evergreen",
+  "timeSensitive": false,
+  "primaryKeyword": "Sales pipeline template",
+  "secondaryKeywords": [
+    "Sales pipeline template excel",
+    "Sales pipeline template Google Sheets",
+    "Pipeline spreadsheet template"
+  ],
+  "relatedQuestions": [
+    "What are the 5 stages of a sales pipeline?",
+    "How do I create a sales pipeline?",
+    "What is a sales pipeline?",
+    "Which CRM is best for managing sales pipelines?"
+  ],
+  "mustCover": [
+    "Provide a simple, spreadsheet-ready template with fields for prospect and contact details, lead source, deal stage, deal value, owner, next action, follow-up date and expected close date.",
+    "Suggest practical example stages, such as new inquiry, qualified, discussion, proposal, negotiation, won and lost, while making clear that stage names should reflect the business's real sales process.",
+    "Explain how to define what needs to happen for a deal to enter or leave each stage so the team applies the labels consistently.",
+    "Show how to adapt the template for leads arriving through channels such as WhatsApp, including recording the source and the agreed next action without implying automatic integrations.",
+    "Explain simple upkeep habits: assign an owner, record the next action, update the stage after meaningful progress and close out won or lost deals.",
+    "Describe signs that a spreadsheet is becoming difficult to manage and how to transfer the team's agreed stages and fields into a CRM pipeline."
+  ],
+  "mustAvoid": [
+    "Do not present the example stages as a universal or mandatory sales process.",
+    "Do not claim that the template automatically connects to WhatsApp, Tally or any CRM.",
+    "Do not turn the article into a CRM product ranking or claim that one CRM is best for every SME."
+  ],
+  "outlineGaps": [
+    "What Is a Sales Pipeline Template?",
+    "Simple Sales Pipeline Template",
+    "When to use a spreadsheet as a sales pipeline template",
+    "Basic details",
+    "Deal stages",
+    "Expected close date",
+    "Deal owner",
+    "Clear next steps",
+    "Customize sales funnel stages",
+    "What are the main sales pipeline stages?"
+  ],
+  "keyFacts": [
+    {
+      "statement": "Download free sales pipeline templates in Microsoft Word, Excel, PowerPoint, Google Docs, and Google Sheets formats.",
+      "sourceUrl": "https://www.smartsheet.com/content/sales-pipeline-template",
+      "retrievedAt": "2026-11-22T22:09:50.903Z"
+    },
+    {
+      "statement": "Add custom stages, track metrics and improve your sales process.",
+      "sourceUrl": "https://salesflare.com/templates/free-sales-funnel-template",
+      "retrievedAt": "2026-11-22T22:09:50.903Z"
+    }
+  ],
+  "angle": "Treat the spreadsheet as a practical way to make the SME's sales process visible and agree on stage definitions before moving that process into a CRM.",
+  "suggestedCTA": "Talk to NAFROK about mapping your adapted template into a CRM pipeline that fits your team's sales process. (CRM pipelines, https://nafrok.com/services/crm-pipelines)",
+  "sources": [
+    {
+      "url": "https://salesflare.com/templates/free-sales-funnel-template",
+      "title": "Free Sales Funnel Template: Excel & Google Sheets | Salesflare",
+      "retrievedAt": "2026-11-22T22:09:50.903Z"
+    },
+    {
+      "url": "https://www.smartsheet.com/content/sales-pipeline-template",
+      "title": "Free Sales Pipeline Templates | Smartsheet",
+      "retrievedAt": "2026-11-22T22:09:50.903Z"
+    },
+    {
+      "url": "https://www.pipedrive.com/en/blog/sales-pipeline-template",
+      "title": "3 Ways SMBs Can Create a Sales Pipeline Template",
+      "retrievedAt": "2026-11-22T22:09:50.903Z"
+    },
+    {
+      "url": "https://www.goodday.work/templates/sales-pipeline",
+      "title": "Free sales pipeline template",
+      "retrievedAt": "2026-11-22T22:09:50.903Z"
+    },
+    {
+      "url": "https://www.airtable.com/templates/sales-pipeline/expuCeCuZwIAc89uI",
+      "title": "Free Sales Pipeline Templates 2026, Full Sales Funnel - Airtable",
+      "retrievedAt": "2026-11-22T22:09:50.903Z"
+    }
+  ],
+  "riskFlags": [],
+  "metrics": {
+    "volume": "not measured",
+    "competitionProxy": {
+      "value": 1,
+      "method": "heavy domains among the top results (proxy, not measured keyword difficulty)",
+      "label": "proxy, not measured keyword difficulty"
+    }
+  },
+  "registryVerdict": {
+    "verdict": "OK",
+    "ruleId": "NONE",
+    "matchedTopicIds": [],
+    "similarity": null
+  }
+}
