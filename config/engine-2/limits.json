@@ -1,21 +1,52 @@
 {
-  "version": 1,
-  "description": "PROVISIONAL ceilings for Engine 2 (writing). Replace with measured numbers after the first real article (Phase 3 and 4). Reasoning tokens count against the output ceiling, so outputs are generous. Pricing is the third-party figure from file 01 until verified on the Azure pricing page. The model request timeout, retries and the minimum gap must keep one workflow step under 90% of step.maxSeconds (checked on load). Spend caps that change at runtime live in the database, not here.",
+  "version": 2,
+  "description": "PROVISIONAL ceilings for Engine 2 (writing). Replace with measured numbers after the first real article (Phase 3 and 4). Reasoning tokens count against the output ceiling, so outputs are generous. Pricing is the third-party figure from file 01 until verified on the Azure pricing page. The model request timeout, retries and the minimum gap must keep one workflow step under 90% of step.maxSeconds (checked on load). Spend caps that change at runtime live in the database, not here. v2: reasoningEffort per stage (outline medium, draft low), to be tuned from measured reasoning tokens.",
   "modelCalls": {
-    "e2_outline": { "maxInputTokens": 10000, "maxOutputTokens": 6000 },
-    "e2_draft": { "maxInputTokens": 10000, "maxOutputTokens": 6000 }
+    "e2_outline": {
+      "maxInputTokens": 10000,
+      "maxOutputTokens": 6000
+    },
+    "e2_draft": {
+      "maxInputTokens": 10000,
+      "maxOutputTokens": 6000
+    }
+  },
+  "reasoningEffort": {
+    "e2_outline": "medium",
+    "e2_draft": "low"
   },
   "pricing": {
     "verified": false,
     "source": "Third-party figures quoted in file 01 section 2. Confirm on the Azure pricing page, then set verified to true.",
-    "writer": { "inputUsdPerMillion": 1, "outputUsdPerMillion": 5 }
+    "writer": {
+      "inputUsdPerMillion": 1,
+      "outputUsdPerMillion": 5
+    }
   },
-  "spacing": { "minGapSeconds": 12 },
-  "retries": { "maxAttempts": 2, "baseDelayMs": 2000, "maxDelayMs": 20000 },
+  "spacing": {
+    "minGapSeconds": 12
+  },
+  "retries": {
+    "maxAttempts": 2,
+    "baseDelayMs": 2000,
+    "maxDelayMs": 20000
+  },
   "requestTimeoutMs": 100000,
-  "step": { "maxSeconds": 300 },
-  "runBudget": { "maxModelCalls": 12, "maxCostUsd": 0.4 },
-  "pack": { "maxTokens": 4000 },
+  "step": {
+    "maxSeconds": 300
+  },
+  "runBudget": {
+    "maxModelCalls": 12,
+    "maxCostUsd": 0.4
+  },
+  "pack": {
+    "maxTokens": 4000
+  },
   "inputReserveTokens": 5000,
-  "draft": { "unitTargetWords": 450, "continuityTailWords": 60, "invalidOutputRetries": 1, "truncationRetries": 1 }
+  "draft": {
+    "unitTargetWords": 450,
+    "continuityTailWords": 60,
+    "invalidOutputRetries": 1,
+    "truncationRetries": 1
+  }
 }
