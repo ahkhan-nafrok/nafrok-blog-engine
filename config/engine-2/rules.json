@@ -1,14 +1,45 @@
 {
-  "version": 1,
+  "version": 2,
   "description": "Hard rules checked by code (checks C2 to C8). Length ranges follow a standard SEO sweet spot by search intent; the Write screen can override per article with lengthModes. freeIntegerMax: whole numbers up to this value are plain counting and need no source (check C5). Phrases in bannedPhrases fail the article; voice preferences live in pack.json instead.",
   "lengthRanges": {
-    "informational": { "min": 1300, "target": 1600, "max": 1900 },
-    "commercial": { "min": 1200, "target": 1450, "max": 1700 },
-    "transactional": { "min": 900, "target": 1100, "max": 1300 },
-    "navigational": { "min": 900, "target": 1100, "max": 1300 }
+    "informational": {
+      "min": 1300,
+      "target": 1600,
+      "max": 1900
+    },
+    "commercial": {
+      "min": 1200,
+      "target": 1450,
+      "max": 1700
+    },
+    "transactional": {
+      "min": 900,
+      "target": 1100,
+      "max": 1300
+    },
+    "navigational": {
+      "min": 900,
+      "target": 1100,
+      "max": 1300
+    }
   },
-  "lengthModes": { "short": 0.75, "standard": 1, "long": 1.25 },
-  "outline": { "minSections": 4, "maxSections": 9, "sectionWordsMin": 80, "sectionWordsMax": 450 },
+  "lengthModes": {
+    "short": 0.75,
+    "standard": 1,
+    "long": 1.25
+  },
+  "outline": {
+    "minSections": 4,
+    "maxSections": 9,
+    "sectionWordsMin": 80,
+    "sectionWordsMax": 450
+  },
+  "draft": {
+    "sectionMinRatio": 0.6,
+    "sectionMaxRatio": 1.5,
+    "unitMinRatio": 0.75,
+    "unitMaxRatio": 1.3
+  },
   "checks": {
     "verifyMarkersMax": 5,
     "keywordFirstWords": 100,
