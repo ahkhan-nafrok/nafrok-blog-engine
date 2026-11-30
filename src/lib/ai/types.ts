@@ -23,6 +23,9 @@ export class ModelError extends Error {
   }
 }
 
+/** How much the model may "think" before answering. Optional everywhere; leaving it out keeps the provider default. */
+export type ReasoningEffort = "minimal" | "low" | "medium" | "high";
+
 export type TransportRequest = {
   deployment: string;
   system: string;
@@ -31,6 +34,8 @@ export type TransportRequest = {
   schemaName: string;
   maxOutputTokens: number;
   timeoutMs: number;
+  /** Sent as `reasoning_effort` when set. A deployment that rejects it is remembered and called without it. */
+  reasoningEffort?: ReasoningEffort;
 };
 
 export type TransportResult = {
@@ -72,6 +77,8 @@ export type ModelCall<T> = {
   ceiling: { maxInputTokens: number; maxOutputTokens: number };
   runId?: string;
   topicId?: string;
+  /** Optional. Engine 1 never sets it, so its calls are unchanged. */
+  reasoningEffort?: ReasoningEffort;
 };
 
 export type ModelCallResult<T> = {
@@ -90,3 +97,4 @@ export type ModelCallResult<T> = {
 export interface ModelClient {
   call<T>(call: ModelCall<T>): Promise<ModelCallResult<T>>;
 }
+
