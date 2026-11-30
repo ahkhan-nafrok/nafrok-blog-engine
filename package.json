@@ -38,6 +38,7 @@
     "research:verify": "tsx --env-file=.env.local scripts/research-verify.mts",
     "brief:run": "tsx --env-file=.env.local scripts/brief-run.mts",
     "writer:config": "tsx scripts/writer-config-check.mts",
+    "outline:try": "tsx --env-file=.env.local scripts/outline-try.mts",
     "review:report": "tsx --env-file=.env.local scripts/review-report.mts"
   },
   "dependencies": {
