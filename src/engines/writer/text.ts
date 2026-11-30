@@ -24,3 +24,17 @@ export function countWords(markdown: string): number {
   const words = plain.match(/[\p{L}\p{N}][\p{L}\p{N}'’.,%₹/-]*/gu);
   return words ? words.length : 0;
 }
+
+/** Mentions of the brand name in running text. Link targets and bare URLs do not count (a link to nafrok.com is not a mention). */
+export function countBrandMentions(markdown: string, brand = "NAFROK"): number {
+  const plain = markdown.replace(/\]\([^)]*\)/g, "]").replace(/https?:\/\/\S+/g, " ");
+  const re = new RegExp(`\\b${brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi");
+  return (plain.match(re) ?? []).length;
+}
+
+/** The last `n` whitespace-separated words of a text, for continuity between draft units. */
+export function tailWords(text: string, n: number): string {
+  if (n <= 0) return "";
+  const words = text.trim().split(/\s+/);
+  return words.length <= n ? words.join(" ") : words.slice(-n).join(" ");
+}
