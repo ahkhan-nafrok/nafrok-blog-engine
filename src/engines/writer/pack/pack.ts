@@ -6,7 +6,7 @@ import { estimateTokens } from "../text";
  * DETERMINISTIC on purpose: the same pack always gives byte-identical text, so the provider can reuse its cached prefix
  * (file 01, C4). Fixed headings, fixed order, no dates, no ids that change between articles.
  */
-export function buildPackText(pack: WriterPack): string {
+export function buildPackText(pack: WriterPack, opts: { includeSamples?: boolean } = {}): string {
   const lines = (title: string, items: readonly string[]): string[] => (items.length ? [`${title}:`, ...items.map((i) => `- ${i}`), ""] : []);
   const out: string[] = [
     ...lines("VOICE", pack.theme.voice),
@@ -20,7 +20,7 @@ export function buildPackText(pack: WriterPack): string {
     ...lines("FACTS YOU MAY STATE ABOUT NAFROK (nothing else about NAFROK may be claimed)", pack.brandFacts.facts),
     ...lines("NEVER CLAIM", pack.brandFacts.forbiddenClaims),
   ];
-  for (const s of pack.samples) out.push(`SAMPLE ${s.id} (${s.note}):`, s.text, "");
+  if (opts.includeSamples !== false) for (const s of pack.samples) out.push(`SAMPLE ${s.id} (${s.note}):`, s.text, "");
   return out.join("\n").trimEnd();
 }
 
