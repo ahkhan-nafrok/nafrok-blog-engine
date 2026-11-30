@@ -3,6 +3,7 @@ import { parseRetryAfterMs } from "@/lib/ratelimit/backoff";
 import {
   TransportError,
   type ModelTransport,
+  type ReasoningEffort,
   type TransportRequest,
   type TransportResult,
 } from "./types";
@@ -27,6 +28,8 @@ type Mode = "json_schema" | "json_object";
  */
 export class AzureTransport implements ModelTransport {
   private readonly mode = new Map<string, Mode>();
+  /** Deployments that rejected `reasoning_effort`: they are called without it from then on. */
+  private readonly noReasoning = new Set<string>();
 
   constructor(
     private readonly create: ChatCreate,
@@ -34,20 +37,32 @@ export class AzureTransport implements ModelTransport {
   ) {}
 
   async complete(req: TransportRequest): Promise<TransportResult> {
-    const mode = this.mode.get(req.deployment) ?? "json_schema";
-    try {
-      return await this.send(req, mode);
-    } catch (err) {
-      if (mode === "json_schema" && isResponseFormatRejection(err)) {
-        this.mode.set(req.deployment, "json_object");
-        this.onFallback(req.deployment, err instanceof Error ? err.message.slice(0, 200) : "response_format rejected");
-        return this.send(req, "json_object");
+    let effort = this.noReasoning.has(req.deployment) ? undefined : req.reasoningEffort;
+    let mode = this.mode.get(req.deployment) ?? "json_schema";
+    // At most two fallbacks (drop reasoning_effort, switch to json_object), then the third attempt is final.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await this.send(req, mode, effort);
+      } catch (err) {
+        if (effort && isReasoningRejection(err)) {
+          this.noReasoning.add(req.deployment);
+          this.onFallback(req.deployment, "reasoning_effort rejected; calling without it");
+          effort = undefined;
+          continue;
+        }
+        if (mode === "json_schema" && isResponseFormatRejection(err)) {
+          this.mode.set(req.deployment, "json_object");
+          this.onFallback(req.deployment, err instanceof Error ? err.message.slice(0, 200) : "response_format rejected");
+          mode = "json_object";
+          continue;
+        }
+        throw toTransportError(err);
       }
-      throw toTransportError(err);
     }
+    throw new TransportError("Model request failed after fallbacks", false);
   }
 
-  private async send(req: TransportRequest, mode: Mode): Promise<TransportResult> {
+  private async send(req: TransportRequest, mode: Mode, effort?: ReasoningEffort): Promise<TransportResult> {
     const system =
       mode === "json_object"
         ? `${req.system}\n\nReturn JSON only, matching this JSON Schema exactly:\n${JSON.stringify(req.jsonSchema)}`
@@ -67,10 +82,12 @@ export class AzureTransport implements ModelTransport {
           ],
           response_format: responseFormat,
           max_completion_tokens: req.maxOutputTokens,
+          ...(effort ? { reasoning_effort: effort } : {}),
         },
         { timeout: req.timeoutMs },
       );
     } catch (err) {
+      if (effort && isReasoningRejection(err)) throw err;
       if (mode === "json_schema" && isResponseFormatRejection(err)) throw err;
       throw toTransportError(err);
     }
@@ -95,6 +112,10 @@ function messageOf(err: unknown): string {
 
 function isResponseFormatRejection(err: unknown): boolean {
   return statusOf(err) === 400 && /response_format|json_schema|\bschema\b|strict/i.test(messageOf(err));
+}
+
+function isReasoningRejection(err: unknown): boolean {
+  return statusOf(err) === 400 && /reasoning/i.test(messageOf(err)) && /unsupported|not supported|invalid|unknown|unrecognized/i.test(messageOf(err));
 }
 
 function retryAfterOf(err: unknown): number | null {
@@ -137,3 +158,4 @@ export function createAzureTransport(opts: {
     sdk.chat.completions.create(body as never, options) as unknown as ReturnType<ChatCreate>;
   return new AzureTransport(create, opts.onFallback);
 }
+
