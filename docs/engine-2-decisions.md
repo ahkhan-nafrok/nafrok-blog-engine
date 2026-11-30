@@ -25,3 +25,10 @@ Started 2026-11-25. Source of truth for what changed against `04-engine-2-writin
 ## Parked Engine 1 findings (not Engine 2 work; bug-fix patches only)
 - The Topics page labels the competition proxy "Competition (proxy)", but the value is `1 - heavy/top`, so 100% means "no heavy domains", not "most competitive". Rename the label and extend `heavy-domains.json` after looking at real SERPs.
 - `selectShortlist` can fill spare slots with unmeasured topics, and `assemblePacket` writes `competitionProxy` only when measured, while `TopicPacket` requires it. Confirm with a real unmeasured topic whether approving one fails gate Q1.
+
+## Phase 3: outline (done)
+- One model call plans the article (a second only if code rejects the first). The model proposes headings, purposes, covered scope ids and rough word targets; CODE forces kinds (intro/body/cta), assigns section ids and draft units, rescales words to the intent's target, and validates coverage, section count, word ranges, unit sizes and generic headings.
+- Packet text reaches the model through `brief.ts` in three blocks: `trusted` (numbers), `author` (the insight), `untrusted` (everything from the web, cleaned, injection-looking items dropped). The model points at scope items by id (m1..) and never writes URLs.
+- Engine 2 has its own model client wiring (`src/lib/writer-model.ts`): its own limits, price and budget; Terra serves both roles.
+- `reasoningEffort` per stage lives in limits.json (v2): outline medium, draft low. Tune after `npm run outline:try` shows real reasoning use.
+- Outline prompt v1 is stored as `writerOutlinePrompt` in a revision's rule versions (wired in Phase 4/6).
