@@ -26,7 +26,7 @@ describe("Engine 2 config files", () => {
   const c = loadWriterConfig();
 
   it("loads, validates and reports its versions", () => {
-    expect(writerConfigVersions(c)).toEqual({ writerLimits: 2, writerRules: 1, writerPack: 1 });
+    expect(writerConfigVersions(c)).toEqual({ writerLimits: 2, writerRules: 2, writerPack: 1 });
     expect(c.site.siteId).toBe("nafrok");
     expect(c.pack.status).toBe("placeholder");
   });
