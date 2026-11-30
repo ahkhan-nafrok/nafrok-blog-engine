@@ -32,3 +32,11 @@ Started 2026-11-25. Source of truth for what changed against `04-engine-2-writin
 - Engine 2 has its own model client wiring (`src/lib/writer-model.ts`): its own limits, price and budget; Terra serves both roles.
 - `reasoningEffort` per stage lives in limits.json (v2): outline medium, draft low. Tune after `npm run outline:try` shows real reasoning use.
 - Outline prompt v1 is stored as `writerOutlinePrompt` in a revision's rule versions (wired in Phase 4/6).
+
+## Phase 4: chunked drafting (done)
+- One model call per UNIT (a few consecutive sections, about 450 words). The caller saves each unit before asking for the next, so a crash or retry never pays twice.
+- The model writes section BODIES only; code adds headings, so they always match the outline. The model never writes a URL: it writes the token `{{CTA}}` once in the closing section and code turns it into the real link from the packet.
+- Per-unit checks in code (`draft/validate.ts`): section ids and order, word band per section and per unit (rules.json `draft`, v2), no H1/H2 or links in bodies, banned phrases, brand-mention allowance (counted across earlier units), `[VERIFY]` markers match `claimsToVerify`, fact ids mapped to numbers. Repairs that need no model: repeated heading line, unknown fact ids.
+- One redo on failed checks or invalid JSON, one redo after a cut-off answer (asks for a tighter version). Budget, rate-limit and provider errors propagate to the workflow.
+- Every call: identical system prefix (rules + full writing pack) for caching; then continuity (earlier one-line summaries + last 60 words), then this unit's scope and facts.
+- Draft prompt v1 is stored as `writerDraftPrompt` in a revision's rule versions (Phase 6). The rules in Phase 5 (C1 to C11) still check the whole article: per-unit checks are early, cheap guards, not the final gate.
