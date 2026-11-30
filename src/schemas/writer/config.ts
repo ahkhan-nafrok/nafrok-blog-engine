@@ -105,6 +105,13 @@ export const WriterRules = z
       sectionWordsMin: z.number().int().min(40),
       sectionWordsMax: z.number().int().max(900),
     }),
+    /** Draft-stage acceptance of ONE model call, as ratios of the outline's word targets. Outside the band the unit is redone once. */
+    draft: z.strictObject({
+      sectionMinRatio: z.number().min(0.3).max(1),
+      sectionMaxRatio: z.number().min(1).max(2.5),
+      unitMinRatio: z.number().min(0.5).max(1),
+      unitMaxRatio: z.number().min(1).max(2),
+    }),
     checks: z.strictObject({
       /** C4: at most this many [VERIFY] markers. */
       verifyMarkersMax: z.number().int().min(0),
