@@ -3,6 +3,7 @@ import type { WriterLimits, WriterRules } from "@/schemas/writer/config";
 import { Outline as OutlineSchema } from "@/schemas/writer/outline";
 import type { WordRange } from "../length";
 import { mustCoverIndex } from "../brief";
+import { findInjection } from "@/tools/text/untrusted";
 import type { OutlineOutput } from "./schema";
 
 export type OutlineContext = {
@@ -125,6 +126,9 @@ export function outlineProblems(o: Outline, ctx: OutlineContext, limits: Pick<Wr
   const parsed = OutlineSchema.safeParse(o);
   if (!parsed.success) for (const i of parsed.error.issues.slice(0, 6)) out.push(`${i.path.join(".") || "outline"}: ${i.message}`);
 
+  for (const s of o.sections) {
+    if (findInjection(`${s.heading} ${s.purpose}`)) out.push(`section ${s.id} contains text that reads like an instruction to a model; rewrite it plainly`);
+  }
   const n = o.sections.length;
   if (n < ctx.rules.minSections || n > ctx.rules.maxSections) out.push(`use ${ctx.rules.minSections} to ${ctx.rules.maxSections} sections (you gave ${n})`);
 
