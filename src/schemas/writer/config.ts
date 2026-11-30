@@ -11,6 +11,10 @@ const Ceiling = z.strictObject({
   maxInputTokens: z.number().int().positive(),
   maxOutputTokens: z.number().int().positive(),
 });
+/** `default` means: send no reasoning_effort at all and let the provider choose. */
+export const ReasoningLevel = z.enum(["default", "minimal", "low", "medium", "high"]);
+export type ReasoningLevel = z.infer<typeof ReasoningLevel>;
+
 const Price = z.strictObject({ inputUsdPerMillion: z.number().min(0), outputUsdPerMillion: z.number().min(0) });
 
 /** limits.json: tokens, money, time and retry ceilings. All provisional until measured on real calls. */
@@ -19,6 +23,8 @@ export const WriterLimits = z
     ...base,
     /** Reasoning tokens count against the output ceiling, so these are generous on purpose. */
     modelCalls: z.strictObject({ e2_outline: Ceiling, e2_draft: Ceiling }),
+    /** How much the model may think per stage. Measured with scripts/outline-try.mts, then tuned here. */
+    reasoningEffort: z.strictObject({ e2_outline: ReasoningLevel, e2_draft: ReasoningLevel }),
     pricing: z.strictObject({ verified: z.boolean(), source: z.string().min(1), writer: Price }),
     spacing: z.strictObject({ minGapSeconds: z.number().min(0) }),
     retries: z.strictObject({
