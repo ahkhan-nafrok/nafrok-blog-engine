@@ -115,6 +115,7 @@ export class AzureModelClient implements ModelClient {
           schemaName: call.schemaName,
           maxOutputTokens: call.ceiling.maxOutputTokens,
           timeoutMs: deps.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+          ...(call.reasoningEffort ? { reasoningEffort: call.reasoningEffort } : {}),
         });
         const durationMs = this.now().getTime() - startedAt.getTime();
         const cost = costUsd(res.inputTokens, res.outputTokens, price);
@@ -209,3 +210,4 @@ export class AzureModelClient implements ModelClient {
     }
   }
 }
+
