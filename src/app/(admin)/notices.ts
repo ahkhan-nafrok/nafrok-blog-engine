@@ -26,6 +26,18 @@ const NOTICES: Record<string, Notice> = {
   brief_not_allowed: { tone: "warn", text: "That topic is not waiting for a brief (it already has one, or its status changed)." },
   queued: { tone: "ok", text: "Approved for writing. The topic is queued." },
   sent_back: { tone: "ok", text: "Sent back. The topic is approved again and waits for a new brief; press \"Make brief now\" when ready." },
+  // articles (Engine 2)
+  write_sent: { tone: "ok", text: "Writing started. It takes a few minutes; reload this page to follow it." },
+  write_not_sent: {
+    tone: "error",
+    text: "The article was saved, but Inngest could not be reached so the writer did not start. Press \"Start again\" on it below; nothing is lost.",
+  },
+  write_not_allowed: { tone: "warn", text: "That topic is not queued for writing any more. Nothing was changed." },
+  packet_unusable: { tone: "error", text: "That topic's brief cannot be used for writing (missing or incomplete). Nothing was changed; check it on the Briefs page." },
+  article_exists: { tone: "warn", text: "That topic already has an article. Nothing was changed; find it in the lists below." },
+  insight_too_long: { tone: "warn", text: "Your experience note is too long (600 characters at most). Nothing was started." },
+  restart_sent: { tone: "ok", text: "Restarted. It continues from where it stopped; reload to follow it." },
+  restart_not_allowed: { tone: "warn", text: "That article cannot be restarted right now (it is still being written, or it is finished)." },
   // dashboard
   run_sent: { tone: "ok", text: "Research run requested. It starts in a few seconds; refresh to follow it." },
   run_failed: { tone: "error", text: "Could not reach Inngest, so no run was started. Check the Inngest keys and the dev server." },
