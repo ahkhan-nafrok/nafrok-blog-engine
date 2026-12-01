@@ -19,7 +19,7 @@ Enforced twice: ESLint boundary 4 (`eslint.config.mjs`) and `tests/unit/writer-b
 | `outline/`, `prompts/` | Outline call and prompt text | 3 |
 | `draft/` | Chunked drafting (about 400 to 500 words per call) | 4 |
 | `checks/` | Post-checks C1 to C11 and the revision builder (`buildRevision`: assemble, check, decide drafted or held). Pure code | 5 |
-| `run.ts` | The pipeline: start, outline, unit-N, checks, finish | 6 |
+| `run.ts`, `failure.ts` | The pipeline for one article: start, outline, unit-N, finish (checks and save). Known failures are recorded on the article; unknown errors are rethrown for Inngest to retry | 6 |
 
 ## Rules for code in this folder
 - Plain TypeScript. No `next`, `inngest`, `mongodb` values or vendor SDKs. Models through the client passed in; storage through ports.
