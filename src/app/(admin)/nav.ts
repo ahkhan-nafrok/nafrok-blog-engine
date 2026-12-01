@@ -9,10 +9,10 @@ export const NAV: readonly NavItem[] = [
   { href: "/dashboard", label: "Dashboard", engine: "All engines" },
   { href: "/topics", label: "Topics", engine: "Engine 1" },
   { href: "/briefs", label: "Briefs", engine: "Engine 1" },
+  { href: "/articles", label: "Articles", engine: "Engine 2" },
 ];
 
 export const SOON: readonly { label: string; engine: string }[] = [
-  { label: "Articles", engine: "Engines 2 and 3" },
   { label: "Audits", engine: "Engine 4" },
   { label: "Monitoring", engine: "Engine 4" },
 ];
