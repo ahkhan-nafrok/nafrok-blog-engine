@@ -18,7 +18,7 @@ Enforced twice: ESLint boundary 4 (`eslint.config.mjs`) and `tests/unit/writer-b
 | `config/engine-2/` | `limits.json`, `pack.json`, `rules.json` | 2 |
 | `outline/`, `prompts/` | Outline call and prompt text | 3 |
 | `draft/` | Chunked drafting (about 400 to 500 words per call) | 4 |
-| `checks/` | Post-checks C1 to C11 (pure code) | 5 |
+| `checks/` | Post-checks C1 to C11 and the revision builder (`buildRevision`: assemble, check, decide drafted or held). Pure code | 5 |
 | `run.ts` | The pipeline: start, outline, unit-N, checks, finish | 6 |
 
 ## Rules for code in this folder
@@ -27,3 +27,4 @@ Enforced twice: ESLint boundary 4 (`eslint.config.mjs`) and `tests/unit/writer-b
 - Small pure helpers needed from Engine 1 (text, numbers) are COPIED here, not imported.
 - Step results must be plain JSON (no Dates). Reload the packet from the database inside each step.
 - Prompts are versioned text files; a prompt change bumps its version, which is stored on every revision.
+
