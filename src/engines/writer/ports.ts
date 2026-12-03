@@ -33,6 +33,8 @@ export interface PacketSource {
   listQueued(limit: number): Promise<QueuedTopic[]>;
   /** The packet with the highest packetVersion for the topic, or null. Not validated here: the engine validates. */
   getLatestPacket(topicId: string): Promise<TopicPacket | null>;
+  /** The packet with exactly this packetVersion, or null. The editor re-checks an article against the brief it was written from. */
+  getPacket(topicId: string, packetVersion: number): Promise<TopicPacket | null>;
   /** queued -> written, applied only while the topic is still queued. Appends one statusHistory entry by "system". */
   markWritten(a: { topicId: string; articleId: string; at: Date; note: string }): Promise<"applied" | "stale">;
 }
@@ -46,6 +48,16 @@ export type NewArticle = {
   insight?: string | undefined;
   lengthMode: LengthMode;
   now: Date;
+};
+
+export type RevisionSummary = {
+  revision: number;
+  source: ArticleRevisionDoc["source"];
+  basedOn?: number | undefined;
+  wordCount: number;
+  checksPassed: boolean;
+  failedChecks: string[];
+  createdAt: Date;
 };
 
 export type ArticleListFilter = { statuses?: ArticleStatus[]; limit?: number };
@@ -80,6 +92,23 @@ export interface ArticleStore {
   /** failed -> requested ("Try again"). Keeps outline and drafted units, so the retry resumes. */
   retry(articleId: string, at: Date): Promise<"applied" | "stale">;
 
+  /**
+   * Saves a human edit as a NEW revision and points the article at it. Conditional: applied only while the article is
+   * `drafted` or `held` and `currentRevision` still equals `basedOn` (someone else saving first makes this "stale").
+   * The revision row is written first; if the article update is then refused, the row this call wrote is removed again.
+   */
+  saveHumanRevision(a: {
+    articleId: string;
+    basedOn: number;
+    revision: ArticleRevisionDoc;
+    status: "drafted" | "held";
+    at: Date;
+    note: string;
+  }): Promise<"applied" | "stale">;
+  /** Newest first, without the article text. For the revision list on the preview page. */
+  listRevisions(articleId: string, limit?: number): Promise<RevisionSummary[]>;
+
   getRevision(articleId: string, revision: number): Promise<ArticleRevisionDoc | null>;
   latestRevision(articleId: string): Promise<ArticleRevisionDoc | null>;
 }
+
