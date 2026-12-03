@@ -100,6 +100,42 @@ export class MemoryArticleStore implements ArticleStore {
     a.updatedAt = at;
     return "applied" as const;
   }
+  async saveHumanRevision(x: { articleId: string; basedOn: number; revision: ArticleRevisionDoc; status: "drafted" | "held"; at: Date; note: string }) {
+    const clash = this.revisions.find((r) => r.articleId === x.articleId && r.revision === x.revision.revision);
+    let inserted = false;
+    if (clash) {
+      const same = clash.bodyMarkdown === x.revision.bodyMarkdown && clash.title === x.revision.title && clash.summary === x.revision.summary;
+      if (!same) return "stale" as const;
+    } else {
+      this.revisions.push(structuredClone(x.revision));
+      inserted = true;
+    }
+    const a = this.articles.get(x.articleId);
+    if (!a || (a.status !== "drafted" && a.status !== "held") || a.currentRevision !== x.basedOn) {
+      if (inserted) this.revisions = this.revisions.filter((r) => !(r.articleId === x.articleId && r.revision === x.revision.revision));
+      return "stale" as const;
+    }
+    a.statusHistory.push({ from: a.status, to: x.status, at: x.at, by: "admin", note: x.note.slice(0, 400) });
+    a.status = x.status;
+    a.currentRevision = x.revision.revision;
+    a.updatedAt = x.at;
+    return "applied" as const;
+  }
+  async listRevisions(articleId: string, limit = 20) {
+    return this.revisions
+      .filter((r) => r.articleId === articleId)
+      .sort((a, b) => b.revision - a.revision)
+      .slice(0, limit)
+      .map((r) => ({
+        revision: r.revision,
+        source: r.source,
+        ...(r.basedOn !== undefined ? { basedOn: r.basedOn } : {}),
+        wordCount: r.wordCount,
+        checksPassed: r.checks.passed,
+        failedChecks: [...new Set(r.checks.failures.map((f) => f.id))],
+        createdAt: r.createdAt,
+      }));
+  }
   async getRevision(articleId: string, revision: number) {
     const r = this.revisions.find((x) => x.articleId === articleId && x.revision === revision);
     return r ? structuredClone(r) : null;
@@ -129,6 +165,10 @@ export class MemoryPacketSource implements PacketSource {
       .slice(0, limit)
       .map((t) => ({ topicId: t.topicId, siteId: t.siteId, displayKeyword: t.displayKeyword, status: t.status, updatedAt: t.updatedAt }));
   }
+  async getPacket(topicId: string, packetVersion: number) {
+    const p = this.packets.find((x) => x.topicId === topicId && x.packetVersion === packetVersion);
+    return p ? structuredClone(p) : null;
+  }
   async getLatestPacket(topicId: string) {
     const rows = this.packets.filter((p) => p.topicId === topicId).sort((a, b) => b.packetVersion - a.packetVersion);
     return rows[0] ? structuredClone(rows[0]) : null;
@@ -142,3 +182,4 @@ export class MemoryPacketSource implements PacketSource {
     return "applied" as const;
   }
 }
+
