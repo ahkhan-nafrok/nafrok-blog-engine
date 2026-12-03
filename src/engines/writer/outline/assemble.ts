@@ -29,8 +29,19 @@ const TINY_LAST = 0.4;
  */
 export function assembleOutline(raw: OutlineOutput, ctx: OutlineContext): { outline: Outline; notes: string[] } {
   const notes: string[] = [];
-  const src = raw.sections;
-  const n = src.length;
+  // One FAQ section is kept (the last one the model proposed) and sits directly before the closing section. Any other
+  // "faq" becomes "body". With fewer than four sections there is no room for a FAQ, so it becomes "body" too.
+  const proposed = raw.sections;
+  const n = proposed.length;
+  const middleFaqs = proposed.map((s, i) => (s.kind === "faq" && i > 0 && i < n - 1 ? i : -1)).filter((i) => i >= 0);
+  const faqAt = n >= 4 && middleFaqs.length > 0 ? (middleFaqs[middleFaqs.length - 1] ?? -1) : -1;
+  let src = proposed;
+  if (faqAt >= 0 && faqAt !== n - 2) {
+    const moved = proposed[faqAt];
+    src = proposed.filter((_, i) => i !== faqAt);
+    if (moved) src.splice(n - 2, 0, moved);
+    notes.push("the FAQ section moved to just before the closing section");
+  }
 
   const covers = src.map((s) => {
     const idx = new Set<number>();
@@ -46,7 +57,7 @@ export function assembleOutline(raw: OutlineOutput, ctx: OutlineContext): { outl
   const words = rescale(weights, ctx.range.target, ctx.rules.sectionWordsMin, ctx.rules.sectionWordsMax);
   if (n && Math.abs(weights.reduce((a, b) => a + b, 0) - ctx.range.target) > ctx.range.target * 0.1) notes.push("section word targets rescaled to the length target");
 
-  const kinds = src.map((s, i) => (i === 0 ? "intro" : i === n - 1 ? "cta" : "body") as OutlineSection["kind"]);
+  const kinds = src.map((s, i) => (i === 0 ? "intro" : i === n - 1 ? "cta" : faqAt >= 0 && i === n - 2 ? "faq" : "body") as OutlineSection["kind"]);
   src.forEach((s, i) => { if (s.kind !== kinds[i]) notes.push(`section ${i + 1} kind "${s.kind}" set to "${kinds[i]}"`); });
 
   const units = assignUnits(words, ctx.unitTargetWords);
@@ -154,3 +165,4 @@ export function outlineProblems(o: Outline, ctx: OutlineContext, limits: Pick<Wr
   if (perUnit.size < 2 || perUnit.size > 6) out.push(`the article needs 2 to 6 writing units (it has ${perUnit.size})`);
   return out;
 }
+
