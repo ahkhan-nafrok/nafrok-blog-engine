@@ -36,6 +36,8 @@ const NOTICES: Record<string, Notice> = {
   packet_unusable: { tone: "error", text: "That topic's brief cannot be used for writing (missing or incomplete). Nothing was changed; check it on the Briefs page." },
   article_exists: { tone: "warn", text: "That topic already has an article. Nothing was changed; find it in the lists below." },
   insight_too_long: { tone: "warn", text: "Your experience note is too long (600 characters at most). Nothing was started." },
+  edit_saved: { tone: "ok", text: "Saved as a new revision. Every check passed on the new text." },
+  edit_held: { tone: "warn", text: "Saved as a new revision, but some checks failed on the new text (listed below). The article is held until they are fixed." },
   restart_sent: { tone: "ok", text: "Restarted. It continues from where it stopped; reload to follow it." },
   restart_not_allowed: { tone: "warn", text: "That article cannot be restarted right now (it is still being written, or it is finished)." },
   // dashboard
