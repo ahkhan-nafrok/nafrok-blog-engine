@@ -43,7 +43,7 @@ export type WriterStepApi = { run<T>(name: string, fn: () => Promise<T>): Promis
 export type WriteOutcome =
   | { outcome: "skipped"; reason: string }
   | { outcome: "failed"; kind: FailureKind; reason: string }
-  | { outcome: "drafted" | "held"; articleId: string; words: number; failed: string[] };
+  | { outcome: "drafted" | "held"; articleId: string; revision: number; words: number; failed: string[] };
 
 type Stop = { stop: true; outcome: WriteOutcome };
 type Go<T> = { stop: false; value: T };
@@ -159,7 +159,7 @@ export async function runArticleWrite(makeDeps: WriterDepsFactory, step: WriterS
   }
 
   // 4. finish: assemble, run the checks, save revision 1, point the article at it, then move the topic queued -> written.
-  const finish = await step.run("finish", async (): Promise<Go<{ status: "drafted" | "held"; words: number; failed: string[] }> | Stop> => {
+  const finish = await step.run("finish", async (): Promise<Go<{ status: "drafted" | "held"; revision: number; words: number; failed: string[] }> | Stop> => {
     const deps = await makeDeps();
     const article = await deps.store.get(articleId);
     if (!article) return stopped("article_not_found");
@@ -167,7 +167,7 @@ export async function runArticleWrite(makeDeps: WriterDepsFactory, step: WriterS
       // A repeated finish (the revision was saved, the topic move may not have been): finish only the topic move.
       await deps.source.markWritten({ topicId: article.topicId, articleId, at: deps.now(), note: `article ${article.status}` });
       const rev = await deps.store.latestRevision(articleId);
-      return { stop: false, value: { status: article.status, words: rev?.wordCount ?? 0, failed: [...new Set((rev?.checks.failures ?? []).map((f) => f.id))] } };
+      return { stop: false, value: { status: article.status, revision: rev?.revision ?? article.currentRevision, words: rev?.wordCount ?? 0, failed: [...new Set((rev?.checks.failures ?? []).map((f) => f.id))] } };
     }
     if (article.status !== "writing" || !article.outline) return stopped("not_writing");
     const outline = article.outline;
@@ -195,9 +195,9 @@ export async function runArticleWrite(makeDeps: WriterDepsFactory, step: WriterS
       if (saved === "stale") return stopped("stale_at_finish");
       // The topic move is conditional on `queued`; if the topic changed meanwhile the article is still saved.
       await deps.source.markWritten({ topicId: article.topicId, articleId, at: deps.now(), note: `article ${built.status}` });
-      return { stop: false, value: { status: built.status, words: built.revision.wordCount, failed: [...new Set(built.revision.checks.failures.map((f) => f.id))] } };
+      return { stop: false, value: { status: built.status, revision: built.revision.revision, words: built.revision.wordCount, failed: [...new Set(built.revision.checks.failures.map((f) => f.id))] } };
     });
   });
   if (finish.stop) return finish.outcome;
-  return { outcome: finish.value.status, articleId, words: finish.value.words, failed: finish.value.failed };
+  return { outcome: finish.value.status, articleId, revision: finish.value.revision, words: finish.value.words, failed: finish.value.failed };
 }
