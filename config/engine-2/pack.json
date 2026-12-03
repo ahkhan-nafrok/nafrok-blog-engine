@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "description": "PLACEHOLDER writing pack, enough to build and test Engine 2. Replace theme, samples and brand facts with the owner's real material, then set status to real. Every line here is a short rule; the whole pack is sent in every call, so keep it under limits.json pack.maxTokens.",
+  "version": 2,
+  "description": "PLACEHOLDER writing pack, enough to build and test Engine 2. v2 adds a brand-voice sample and one founder fact, both written by Claude from what the owner has said, NOT by the owner: read them and rewrite or delete them. Where the owner's own material goes: samples (3 to 5 pieces the owner wrote, each with a note on what it does well), theme (voice, structure, formatting), brandFacts.facts (only true statements the writer may make about NAFROK) and brandFacts.forbiddenClaims. Then set status to real. Every line is a short rule; the whole pack is sent in every call, so keep it under limits.json pack.maxTokens.",
   "status": "placeholder",
   "theme": {
     "voice": [
@@ -53,13 +53,19 @@
       "id": "placeholder-register",
       "note": "PLACEHOLDER written as a register example, not by the owner. Replace with 3 to 5 pieces the owner wrote, each with a note on what it does well.",
       "text": "A stage is a promise about what has happened to a deal. If 'Proposal sent' only means someone intends to send a proposal, your numbers will look better than your sales really are. Write down what must be true before a deal enters each stage, for example a quote has actually gone out, and who owns the next move. Then everyone on the team means the same thing when they move a deal forward."
+    },
+    {
+      "id": "placeholder-brand-voice",
+      "note": "PLACEHOLDER written as a register example for NAFROK's own subject (ERP and CRM for small businesses), not by the owner and with no claim about NAFROK. Replace with the owner's own writing.",
+      "text": "An ERP is one system where your sales, stock and accounts use the same numbers. Before you buy one, write down the three questions you cannot answer today without calling someone: what is in stock, who owes you money, and which jobs are late. If a system cannot answer those on one screen, it will not fix your day, however many features it lists. Start with the question that costs you the most time, and judge every tool against it."
     }
   ],
   "brandFacts": {
     "facts": [
       "NAFROK is a software agency based in Bangalore, India.",
       "NAFROK builds ERP systems (its flagship service), CRM pipelines, CRM tools, system design and web development.",
-      "NAFROK works mainly with small and medium businesses in India."
+      "NAFROK works mainly with small and medium businesses in India.",
+      "NAFROK's founder reviews every article before it is published."
     ],
     "forbiddenClaims": [
       "Do not state any NAFROK client count, client name, case study, result, saving or percentage; none is provided.",
