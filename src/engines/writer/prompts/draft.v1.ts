@@ -2,7 +2,7 @@ import type { WriterPack } from "@/schemas/writer/config";
 import { buildPackText } from "../pack/pack";
 
 /** Bump when the text below changes. Stored on every revision (ruleVersions.writerDraftPrompt). */
-export const DRAFT_PROMPT_VERSION = 1;
+export const DRAFT_PROMPT_VERSION = 2;
 
 /** Marker the model puts where the call-to-action link goes. Code replaces it with the real link; the model never sees the URL. */
 export const CTA_TOKEN = "{{CTA}}";
@@ -35,6 +35,7 @@ RULES
 10. Do not start with "As mentioned" or repeat a point the continuity says is done. Do not write a conclusion that repeats the article.
 11. No emojis, HTML, images or bold for emphasis. A Markdown table is fine for a template the reader will copy.
 12. summary: one plain sentence under 250 characters saying what these sections established.
+13. A section of kind "faq" is written as three to six questions. Each question is an H3 line ("### Question text?") followed by a direct answer of 30 to 70 words that makes sense without the rest of the article and starts with the answer itself. Take the questions from untrusted.relatedQuestions where they fit this article, worded as a reader would ask them; do not repeat an earlier section's explanation, add a pointer to it in one clause instead. No numbers, prices or named products unless the fact is in untrusted.keyFacts. No link and no call to action in this section.
 
 Return JSON only, in the requested schema.`;
 
@@ -42,3 +43,4 @@ Return JSON only, in the requested schema.`;
 export function buildDraftSystem(pack: WriterPack): string {
   return `${DRAFT_RULES}\n\nWRITING PACK\n${buildPackText(pack)}`;
 }
+
