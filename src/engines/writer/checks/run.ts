@@ -101,9 +101,13 @@ export function runChecks(input: CheckInput): ArticleChecks {
   }
 
   // C2: word count inside the range for the packet's search intent and the chosen length.
+  // A human edit is the owner's call: length and structure differences are listed as notes, not failures.
+  const human = r.source === "human";
   const range = wordRange(rules, packet.searchIntent, input.lengthMode);
   if (r.wordCount < range.min || r.wordCount > range.max) {
-    fail("C2", `${r.wordCount} words; a ${packet.searchIntent} article (${input.lengthMode}) must be ${range.min} to ${range.max}`);
+    const msg = `${r.wordCount} words; a ${packet.searchIntent} article (${input.lengthMode}) is expected at ${range.min} to ${range.max}`;
+    if (human) notes.push(clip(`human edit: ${msg}`));
+    else fail("C2", msg.replace("is expected at", "must be"));
   }
 
   // C3: every mustCover item is planned in a section, and every section is present and not empty.
@@ -112,8 +116,13 @@ export function runChecks(input: CheckInput): ArticleChecks {
   if (missing.length) fail("C3", `mustCover items not covered by any section: ${examples(missing.map(({ t, i }) => `m${i + 1} ${quote(t, 60)}`))}`);
   const absent = sections.filter((s) => s.text === null).map((s) => s.id);
   const empty = sections.filter((s) => s.text !== null && readerText(s.text).trim() === "").map((s) => s.id);
-  if (absent.length) fail("C3", `sections missing from the body (heading not found): ${examples(absent)}`);
-  if (empty.length) fail("C3", `empty sections: ${examples(empty)}`);
+  if (human) {
+    if (absent.length) notes.push(clip(`human edit: planned sections whose heading is not in the body any more: ${examples(absent)}`));
+    if (empty.length) notes.push(clip(`human edit: empty sections: ${examples(empty)}`));
+  } else {
+    if (absent.length) fail("C3", `sections missing from the body (heading not found): ${examples(absent)}`);
+    if (empty.length) fail("C3", `empty sections: ${examples(empty)}`);
+  }
 
   // C4: [VERIFY] markers within the limit and one claimsToVerify entry per marker.
   const markers = (body.match(/\[VERIFY\]/g) ?? []).length;
@@ -177,7 +186,7 @@ export function runChecks(input: CheckInput): ArticleChecks {
     if (ctaLinks !== 1) fail("C8", `the call-to-action link appears ${ctaLinks} times; exactly once is required`);
     if (others.length) fail("C8", `links other than the call to action: ${examples(others)}`);
     const closing = sections.find((s) => outline.sections.find((o) => o.id === s.id)?.kind === "cta");
-    if (ctaLinks === 1 && closing?.text && !closing.text.includes(`](${cta.url})`)) fail("C8", "the call-to-action link is not in the closing section");
+    if (!human && ctaLinks === 1 && closing?.text && !closing.text.includes(`](${cta.url})`)) fail("C8", "the call-to-action link is not in the closing section");
   }
 
   // C9: heading structure: H2 and H3 only, no skipped level, no duplicate headings, no duplicate paragraphs.
