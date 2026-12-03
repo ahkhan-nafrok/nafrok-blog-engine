@@ -104,7 +104,7 @@ describe("runArticleWrite: the happy path", () => {
     await request(t.store);
     const names: string[] = [];
     const out = await runArticleWrite(async () => t.deps, memoSteps(names), { articleId: ART_ID });
-    expect(out).toMatchObject({ outcome: "drafted", articleId: ART_ID, failed: [] });
+    expect(out).toMatchObject({ outcome: "drafted", articleId: ART_ID, revision: 1, failed: [] });
     expect(names).toEqual(["start", "outline", "unit-1", "unit-2", "unit-3", "finish"]);
     expect(t.client.stages).toEqual(["e2_outline", "e2_draft", "e2_draft", "e2_draft"]);
     const a = await t.store.get(ART_ID);
