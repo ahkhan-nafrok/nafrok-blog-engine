@@ -67,6 +67,7 @@ export async function draftUnit(deps: { client: ModelClient; config: WriterConfi
 
   const cta = parseCta(input.packet.suggestedCTA);
   const hasCta = current.sections.some((s) => s.kind === "cta");
+  const hasFaq = current.sections.some((s) => s.kind === "faq");
   if (hasCta && !cta) throw new DraftOrderError("The packet's call to action cannot be read");
 
   const { brief, notes: briefNotes } = buildWriterBrief(input.packet, { stage: "draft", insight: input.insight });
@@ -84,6 +85,8 @@ export async function draftUnit(deps: { client: ModelClient; config: WriterConfi
     mustAvoid: brief.untrusted.mustAvoid,
     keyFacts: brief.untrusted.keyFacts ?? [],
     suggestedCtaSentence: hasCta && cta ? cta.text : undefined,
+    // The questions go only to the call that writes the FAQ section.
+    ...(hasFaq ? { relatedQuestions: brief.untrusted.relatedQuestions } : {}),
   };
 
   const brandUsed = previous.reduce((a, p) => a + countBrandMentions(p.markdown), 0);
@@ -180,3 +183,4 @@ export async function draftUnit(deps: { client: ModelClient; config: WriterConfi
     notes.push(`attempt ${attempts} had problems: ${v.problems.join("; ")}`);
   }
 }
+
