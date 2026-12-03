@@ -1,4 +1,4 @@
-import type { ArticleListFilter, ArticleStore, NewArticle } from "@/engines/writer/ports";
+import type { ArticleListFilter, ArticleStore, NewArticle, RevisionSummary } from "@/engines/writer/ports";
 import type {
   ArticleDoc,
   ArticleFailure,
@@ -164,6 +164,62 @@ export class MongoArticleStore implements ArticleStore {
       },
     );
     return res.matchedCount === 1 ? "applied" : "stale";
+  }
+
+  async saveHumanRevision(a: {
+    articleId: string;
+    basedOn: number;
+    revision: ArticleRevisionDoc;
+    status: "drafted" | "held";
+    at: Date;
+    note: string;
+  }): Promise<"applied" | "stale"> {
+    // 1. The revision row first. A row with this number that holds different text belongs to a competing save: refuse.
+    let inserted = false;
+    try {
+      await this.cols.articleRevisions.insertOne(a.revision);
+      inserted = true;
+    } catch (err) {
+      if (!isDuplicateKeyError(err)) throw err;
+      const existing = await this.cols.articleRevisions.findOne({ articleId: a.articleId, revision: a.revision.revision, siteId: this.siteId });
+      const same = existing && existing.bodyMarkdown === a.revision.bodyMarkdown && existing.title === a.revision.title && existing.summary === a.revision.summary;
+      if (!same) return "stale";
+    }
+    // 2. Then point the article at it, only while it is finished and still on the revision this edit started from.
+    const res = await this.cols.articles.updateOne(
+      { _id: a.articleId, siteId: this.siteId, status: { $in: ["drafted", "held"] }, currentRevision: a.basedOn },
+      [
+        {
+          $set: {
+            statusHistory: {
+              $concatArrays: ["$statusHistory", [{ from: "$status", to: a.status, at: a.at, by: "admin", note: { $literal: a.note.slice(0, 400) } }]],
+            },
+          },
+        },
+        { $set: { status: a.status, currentRevision: a.revision.revision, updatedAt: a.at } },
+      ],
+    );
+    if (res.matchedCount === 1) return "applied";
+    // Refused: take back the row this call wrote, so it cannot block the next save of that revision number.
+    if (inserted) await this.cols.articleRevisions.deleteOne({ _id: a.revision._id, siteId: this.siteId }).catch(() => undefined);
+    return "stale";
+  }
+
+  async listRevisions(articleId: string, limit = 20): Promise<RevisionSummary[]> {
+    const rows = await this.cols.articleRevisions
+      .find({ articleId, siteId: this.siteId }, { projection: { bodyMarkdown: 0 } })
+      .sort({ revision: -1 })
+      .limit(limit)
+      .toArray();
+    return rows.map((r) => ({
+      revision: r.revision,
+      source: r.source,
+      ...(r.basedOn !== undefined ? { basedOn: r.basedOn } : {}),
+      wordCount: r.wordCount,
+      checksPassed: r.checks.passed,
+      failedChecks: [...new Set(r.checks.failures.map((f) => f.id))],
+      createdAt: r.createdAt,
+    }));
   }
 
   getRevision(articleId: string, revision: number): Promise<ArticleRevisionDoc | null> {
