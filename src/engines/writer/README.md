@@ -28,3 +28,19 @@ Enforced twice: ESLint boundary 4 (`eslint.config.mjs`) and `tests/unit/writer-b
 - Step results must be plain JSON (no Dates). Reload the packet from the database inside each step.
 - Prompts are versioned text files; a prompt change bumps its version, which is stored on every revision.
 
+
+
+## Phase 7 and 8 additions
+
+- **FAQ section.** The outline may hold one section of kind `faq`, always just before the closing section (code moves it
+  there). It is written as 3 to 6 `### Question?` lines, each with a 15+ word answer (checked in `draft/validate.ts`).
+  The packet's `relatedQuestions` reach the draft call only for the unit that holds the FAQ section. Prompt versions:
+  outline 3, draft 2.
+- **Drafted event.** When an article finishes (drafted or held) the Inngest function sends `engine2/article.drafted`
+  with `{ articleId, revision, status }` (ids only; the event id is per revision). Engine 2 states the fact; a listener
+  (Engine 3 later) decides what to do.
+- **Editor.** `/articles/[id]/edit` saves the owner's edit as a NEW revision (`source: "human"`, `basedOn: N`), never by
+  changing revision N. `buildHumanRevision` (`edit.ts`) runs checks C1 to C11 again; for a human revision C2 (length),
+  the section-present part of C3 and the closing-section part of C8 are notes, everything else still fails and holds the
+  article. `ArticleStore.saveHumanRevision` is conditional (article finished, `currentRevision` equals `basedOn`).
+  Anything that reads revisions (Engine 3) must key on `(articleId, revision)`.
