@@ -4,8 +4,10 @@ import { adminContext } from "@/lib/admin/context";
 import { formatWhen, safeHttpUrl } from "@/lib/admin/format";
 import { requireAdmin } from "@/lib/auth/session";
 import { MongoArticleStore } from "@/lib/db/articles.repo";
+import type { RevisionSummary } from "@/engines/writer/ports";
 import type { ArticleDoc, ArticleRevisionDoc } from "@/schemas/writer/article";
-import { Badge, Card, Stat } from "../../components";
+import { Badge, Card, NoticeBanner, Stat, buttonClass } from "../../components";
+import { noticeFor } from "../../notices";
 
 export const dynamic = "force-dynamic";
 
@@ -36,19 +38,24 @@ function List({ items, empty }: { items: string[]; empty: string }) {
  * Read-only preview (file 04, section 11). The body is shown as PLAIN TEXT on purpose: no Markdown-to-HTML step, so
  * nothing in a draft can inject markup. Editing and approval belong to later work, not to this page.
  */
-export default async function ArticlePreviewPage({ params }: { params: Promise<{ articleId: string }> }) {
+export default async function ArticlePreviewPage({ params, searchParams }: { params: Promise<{ articleId: string }>; searchParams: Promise<{ r?: string }> }) {
   await requireAdmin();
   const { articleId } = await params;
+  const { r } = await searchParams;
   if (!ARTICLE_ID.test(articleId)) notFound();
 
   let article: ArticleDoc | null = null;
   let rev: ArticleRevisionDoc | null = null;
+  let history: RevisionSummary[] = [];
   let loadFailed = false;
   try {
     const { siteId, cols } = await adminContext();
     const store = new MongoArticleStore(cols, siteId);
     article = await store.get(articleId);
-    if (article && article.currentRevision > 0) rev = await store.getRevision(articleId, article.currentRevision);
+    if (article && article.currentRevision > 0) {
+      rev = await store.getRevision(articleId, article.currentRevision);
+      history = await store.listRevisions(articleId);
+    }
   } catch (err) {
     loadFailed = true;
     console.error("article preview: could not load:", err instanceof Error ? err.message : "unknown error");
@@ -87,6 +94,8 @@ export default async function ArticlePreviewPage({ params }: { params: Promise<{
         </p>
       </div>
 
+      <NoticeBanner notice={noticeFor(r)} />
+
       {article.failure ? (
         <Card title="Why it stopped">
           <p className="break-words text-sm text-red-800">{article.failure.reason}</p>
@@ -109,6 +118,12 @@ export default async function ArticlePreviewPage({ params }: { params: Promise<{
         </Card>
       ) : (
         <>
+          {article.status === "drafted" || article.status === "held" ? (
+            <div>
+              <Link href={`/articles/${articleId}/edit`} className={buttonClass.primary}>Edit this article</Link>
+            </div>
+          ) : null}
+
           <Card>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Stat label="Words" value={rev.wordCount} />
@@ -118,6 +133,22 @@ export default async function ArticlePreviewPage({ params }: { params: Promise<{
             </div>
             <p className="mt-4 break-words text-sm text-neutral-700">{rev.summary}</p>
           </Card>
+
+          {history.length > 1 ? (
+            <Card title={`Revisions (${history.length})`}>
+              <ul className="space-y-1 text-sm">
+                {history.map((h) => (
+                  <li key={h.revision} className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">r{h.revision}</span>
+                    <Badge tone={h.source === "human" ? "info" : "neutral"}>{h.source === "human" ? "your edit" : "written by the engine"}</Badge>
+                    <span className="text-neutral-600">{h.wordCount.toLocaleString("en-IN")} words · {formatWhen(h.createdAt)}</span>
+                    <Badge tone={h.checksPassed ? "ok" : "warn"}>{h.checksPassed ? "checks passed" : `failed: ${h.failedChecks.join(", ")}`}</Badge>
+                    {h.revision === rev.revision ? <span className="text-xs text-neutral-500">(shown below)</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
 
           <Card title={`Checks (${rev.checks.failures.length} failed)`}>
             {rev.checks.failures.length === 0 ? (
