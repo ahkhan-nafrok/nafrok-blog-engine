@@ -14,9 +14,10 @@ export const OutlineOutput = z.object({
       purpose: z.string(),
       /** mustCover ids from the brief: "m1", "m2", ... */
       covers: z.array(z.string()),
-      kind: z.enum(["intro", "body", "cta"]),
+      kind: z.enum(["intro", "body", "faq", "cta"]),
       targetWords: z.number(),
     }),
   ),
 });
 export type OutlineOutput = z.infer<typeof OutlineOutput>;
+
