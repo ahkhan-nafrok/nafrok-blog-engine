@@ -28,6 +28,9 @@ export type ValidatedUnit = {
 
 const URLISH = /(https?:\/\/|www\.)\S+|\]\(/i;
 const BAD_HEADING = /^[ \t]{0,3}#{1,2}[ \t]+\S/m;
+const FAQ_MIN = 3;
+const FAQ_MAX = 6;
+const FAQ_MIN_ANSWER_WORDS = 15;
 
 /**
  * Checks one draft unit and builds its Markdown. Never throws. Problems are written so they can be handed back to the
@@ -80,6 +83,15 @@ export function validateUnit(out: DraftOutput, spec: UnitSpec, rules: Pick<Write
       body = body.split(CTA_TOKEN).join(spec.cta?.serviceName ?? ""); // keep the text readable even when flagged
     }
 
+    if (s.kind === "faq") {
+      const questions = [...body.matchAll(/^[ \t]{0,3}###[ \t]+(.+?)[ \t#]*$/gm)].map((m) => m[1] ?? "");
+      if (questions.length < FAQ_MIN || questions.length > FAQ_MAX) problems.push(`${s.id}: write ${FAQ_MIN} to ${FAQ_MAX} questions, each as an H3 line (you wrote ${questions.length})`);
+      const notQuestions = questions.filter((q) => !q.trim().endsWith("?"));
+      if (notQuestions.length) problems.push(`${s.id}: every H3 in the FAQ must be a question ending with "?"`);
+      const unanswered = body.split(/^[ \t]{0,3}###[ \t]+.*$/m).slice(1).filter((a) => countWords(a) < FAQ_MIN_ANSWER_WORDS).length;
+      if (unanswered) problems.push(`${s.id}: ${unanswered} question(s) have no real answer; answer each in at least ${FAQ_MIN_ANSWER_WORDS} words`);
+    }
+
     const w = countWords(body);
     words += w;
     if (w < s.targetWords * rules.draft.sectionMinRatio || w > s.targetWords * rules.draft.sectionMaxRatio) {
@@ -114,3 +126,4 @@ export function validateUnit(out: DraftOutput, spec: UnitSpec, rules: Pick<Write
   if (!summary) problems.push("summary is empty");
   return { markdown: parts.join("\n\n"), summary, claimsToVerify: claims, factsUsed: [...facts].sort((a, b) => a - b), words, problems, notes };
 }
+
