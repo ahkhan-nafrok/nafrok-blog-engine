@@ -5,9 +5,10 @@ import { z } from "zod";
  * Sections that share a `unit` number are drafted in ONE model call (about 400 to 500 words per unit), which keeps the
  * number of calls, the repeated prompt prefix and the rate-limit pressure small.
  * The opening section (kind "intro") has no heading: it follows the article title directly.
+ * One optional section of kind "faq" may sit just before the closing section: reader questions as H3 with short answers.
  * Checks that need the packet (every mustCover index covered, word ranges) live in the outline validator (M3), not here.
  */
-export const SectionKind = z.enum(["intro", "body", "cta"]);
+export const SectionKind = z.enum(["intro", "body", "faq", "cta"]);
 export type SectionKind = z.infer<typeof SectionKind>;
 
 export const OutlineSection = z.object({
@@ -50,6 +51,7 @@ export const Outline = z
     if (last?.kind !== "cta") issue("the last section must be the call to action");
     if (o.sections.filter((s) => s.kind === "intro").length !== 1) issue("exactly one intro section is required");
     if (o.sections.filter((s) => s.kind === "cta").length !== 1) issue("exactly one call-to-action section is required");
+    if (o.sections.filter((s) => s.kind === "faq").length > 1) issue("at most one FAQ section is allowed");
     // Units: start at 1, never go down, never skip a number.
     let prev = 0;
     o.sections.forEach((s, i) => {
@@ -69,3 +71,4 @@ export function unitsOf(outline: Outline): Array<{ unit: number; sections: Outli
   for (const s of outline.sections) map.set(s.unit, [...(map.get(s.unit) ?? []), s]);
   return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([unit, sections]) => ({ unit, sections }));
 }
+
