@@ -76,6 +76,10 @@ export const SeoStateDoc = z.object({
   articleRevision: rev,
   status: SeoStatus,
   currentPacketId: z.string().optional(),
+  /** The run that holds the claim while status is "preparing". */
+  runId: z.string().optional(),
+  /** How many times a run holding the claim died and was taken over. At the limit the article stops looping and waits for you. */
+  crashes: z.number().int().min(0).optional(),
   failure: z.object({ kind: z.string(), reason: z.string().max(400), at: z.date() }).optional(),
   history: z.array(z.object({ status: SeoStatus, at: z.date(), by: z.enum(["system", "admin"]), note: z.string().max(400).optional() })),
   createdAt: z.date(),
