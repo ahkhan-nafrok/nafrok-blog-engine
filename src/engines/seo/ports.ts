@@ -28,3 +28,69 @@ export interface SeoSlugStore {
   setActive(siteId: string, slug: string, active: boolean): Promise<boolean>;
   remove(siteId: string, slug: string): Promise<void>;
 }
+
+import type { SeoConfig } from "@/lib/config/engine-3";
+import type { SeoOverrideDoc, SeoPacketDoc, SeoStateDoc } from "@/schemas/seo/store";
+import type { Failure } from "./assemble/checks";
+import type { DraftMeta } from "./assemble/assemble";
+import type { SeoAnalysis } from "./analyse/analyse";
+import type { SeoInput } from "./contract";
+
+export type ClaimMode = "auto" | "manual";
+/** "skip" also covers a run that died too many times: the store moves its state to failed (crashed). */
+export type ClaimResult = "claimed" | "skip" | "busy";
+
+/** The per-article state pointer. Every change is conditional, so a repeated event or a late step changes nothing. */
+export interface SeoStateStore {
+  get(siteId: string, articleId: string): Promise<SeoStateDoc | null>;
+  getMany(siteId: string, articleIds: string[]): Promise<SeoStateDoc[]>;
+  /** See `claimDecision` in state.ts for the rules. Re-entrant for the same runId. */
+  claim(a: { siteId: string; articleId: string; articleRevision: number; runId: string; mode: ClaimMode; now: Date }): Promise<ClaimResult>;
+  /** Keeps a long run from being mistaken for a stuck one. */
+  /** False when this run no longer holds the claim (it was taken over): the caller must stop before spending anything. */
+  touch(siteId: string, articleId: string, runId: string, now: Date): Promise<boolean>;
+  /** "stale" when this run no longer holds the claim. */
+  finish(a: { siteId: string; articleId: string; runId: string; articleRevision: number; now: Date; status: "ready" | "held" | "failed"; packetId?: string; failure?: { kind: string; reason: string }; note?: string }): Promise<"applied" | "stale">;
+}
+
+export interface SeoPacketStore {
+  findByHash(siteId: string, articleId: string, articleRevision: number, inputHash: string): Promise<SeoPacketDoc | null>;
+  nextSeoRevision(siteId: string, articleId: string, articleRevision: number): Promise<number>;
+  insert(doc: SeoPacketDoc): Promise<"inserted" | "duplicate">;
+}
+
+export interface SeoOverrideStore {
+  list(siteId: string, articleId: string): Promise<SeoOverrideDoc[]>;
+}
+
+export interface SeoSettingsStore {
+  isPaused(siteId: string): Promise<boolean>;
+}
+
+export interface SeoBudget {
+  /** Engine 3's own spend this month (rows with stage e3_seo in the shared usage log). */
+  monthToDateUsd(): Promise<number>;
+}
+
+export type DraftRequest = {
+  input: SeoInput;
+  analysis: SeoAnalysis;
+  config: SeoConfig;
+  tier: "primary" | "escalation";
+  attempt: number;
+  /** What the last attempt got wrong, so the model can fix it. Empty on the first attempt. */
+  problems: Failure[];
+  runId: string;
+};
+
+/**
+ * The only place a model is reached. Returns the model's raw answer (validated by Engine 3, never trusted) and what it cost.
+ * Throws SeoKnownFailure for a known problem (cap, rate limit, bad output); any other throw is retried by Inngest.
+ */
+export interface SeoDrafter {
+  /** Written into the input hash: a different drafter or prompt version is a different input. */
+  readonly id: string;
+  /** False until a real model is connected (phase E3-4): the pipeline then does nothing and touches no state. */
+  readonly ready: boolean;
+  draft(req: DraftRequest): Promise<{ draft: unknown; meta: DraftMeta }>;
+}
