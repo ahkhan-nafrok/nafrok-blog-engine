@@ -41,7 +41,8 @@
     "review:report": "tsx --env-file=.env.local scripts/review-report.mts",
     "seo:config": "tsx scripts/seo-config-check.mts",
     "seo:db-init": "tsx --env-file=.env.local scripts/seo-db-init.mts",
-    "seo:analyse": "tsx --env-file=.env.local scripts/seo-analyse.mts"
+    "seo:analyse": "tsx --env-file=.env.local scripts/seo-analyse.mts",
+    "seo:preview": "tsx --env-file=.env.local scripts/seo-preview.mts"
   },
   "dependencies": {
     "cheerio": "1.2.0",
