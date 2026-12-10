@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "description": "Engine 3 report and validation rules. Title and description lengths are display guidelines, not ranking rules.",
+  "title": { "minChars": 30, "maxChars": 60 },
+  "metaDescription": { "minChars": 120, "maxChars": 160 },
+  "analysis": {
+    "introWords": 100,
+    "answerFirstSentenceMaxWords": 40,
+    "keywordMaxDensity": 0.025,
+    "keywordMinOccurrencesForStuffing": 6,
+    "questionHeadingMatch": 0.6,
+    "headingMaxChars": 70,
+    "faqMinQuestions": 3,
+    "minSources": 2,
+    "reviewDaysTimeSensitive": 90,
+    "reviewDaysEvergreen": 365
+  },
+  "assetTerms": ["template", "checklist", "calculator", "worksheet", "format"],
+  "maxRelatedLinks": 3,
+  "maxTags": 4
+}
