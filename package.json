@@ -2,7 +2,6 @@
   "name": "nafrok-blog-engine",
   "version": "0.1.0",
   "private": true,
-  "description": "NAFROK Blog Agentic Engine. Engine 1 (research and topic brief) is the only engine implemented in this stage.",
   "engines": {
     "node": ">=22.12.0",
     "npm": ">=10.9.0"
@@ -39,7 +38,10 @@
     "brief:run": "tsx --env-file=.env.local scripts/brief-run.mts",
     "writer:config": "tsx scripts/writer-config-check.mts",
     "outline:try": "tsx --env-file=.env.local scripts/outline-try.mts",
-    "review:report": "tsx --env-file=.env.local scripts/review-report.mts"
+    "review:report": "tsx --env-file=.env.local scripts/review-report.mts",
+    "seo:config": "tsx scripts/seo-config-check.mts",
+    "seo:db-init": "tsx --env-file=.env.local scripts/seo-db-init.mts",
+    "seo:analyse": "tsx --env-file=.env.local scripts/seo-analyse.mts"
   },
   "dependencies": {
     "cheerio": "1.2.0",
