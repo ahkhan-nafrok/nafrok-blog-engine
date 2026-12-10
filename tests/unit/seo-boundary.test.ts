@@ -13,7 +13,7 @@ function files(target: string): string[] {
 const importsOf = (f: string) => [...readFileSync(path.join(ROOT, f), "utf8").matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((m) => m[1]!);
 const offenders = (targets: string[], bad: RegExp) => targets.flatMap(files).flatMap((f) => importsOf(f).filter((i) => bad.test(i)).map((i) => `${f} -> ${i}`));
 
-const ENGINE_3 = ["src/engines/seo", "src/schemas/seo", "src/lib/config/engine-3.ts", "src/lib/db/seo-source.ts", "src/lib/db/seo-collections.ts"];
+const ENGINE_3 = ["src/engines/seo", "src/schemas/seo", "src/lib/config/engine-3.ts", "src/lib/db/seo-source.ts", "src/lib/db/seo-collections.ts", "src/lib/db/seo-slugs.ts"];
 
 describe("Engine 3 boundaries", () => {
   it("Engine 3 imports nothing from Engines 1 or 2", () => {
