@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "enabled": true,
+  "description": "PROVISIONAL ceilings for Engine 3 (SEO). No model call exists before phase E3-4. Prices are the third-party figures from file 01 until verified on the Azure pricing page. 'primary' is the cheap model (Luna); 'escalation' (Terra) is tried once, only when the primary output fails validation. monthlySubBudgetUsd is Engine 3's share of the shared monthly cap.",
+  "modelCalls": { "e3_seo": { "maxInputTokens": 6000, "maxOutputTokens": 3000 } },
+  "pricing": {
+    "verified": false,
+    "source": "Third-party figures quoted in file 01 section 2. Confirm on the Azure pricing page, then set verified to true.",
+    "primary": { "inputUsdPerMillion": 0.1, "outputUsdPerMillion": 0.5 },
+    "escalation": { "inputUsdPerMillion": 1, "outputUsdPerMillion": 5 }
+  },
+  "attempts": { "primary": 2, "escalation": 1 },
+  "spacing": { "minGapSeconds": 10 },
+  "retries": { "maxAttempts": 2, "baseDelayMs": 2000, "maxDelayMs": 20000 },
+  "requestTimeoutMs": 90000,
+  "step": { "maxSeconds": 300 },
+  "runBudget": { "maxModelCalls": 4, "maxCostUsd": 0.06 },
+  "monthlySubBudgetUsd": 0.5
+}
