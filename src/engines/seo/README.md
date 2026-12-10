@@ -1,1 +1,12 @@
-Engine 3 (On-page SEO): fills preset SEO templates; Luna writes a few short fields. Not built yet (stage file 05).
+# engines/seo (Engine 3: SEO and discovery)
+
+Design: `05-engine-3-seo-build-v3.md`. Engine 3 READS articles, revisions and Topic Packets and writes only its own
+`seo*` collections. It never changes an article, and imports nothing from Engine 1 or Engine 2.
+
+Built so far (E3-0, E3-1):
+- `contract.ts` the only statement of what is expected from upstream records
+- `ports.ts` read-only source (`src/lib/db/seo-source.ts`)
+- `gate.ts` which article revision may be processed, or why not
+- `analyse/` code-only analysis and reports
+
+Config: `config/engine-3/`. Commands: `npm run seo:config`, `npm run seo:db-init`, `npm run seo:analyse`.
