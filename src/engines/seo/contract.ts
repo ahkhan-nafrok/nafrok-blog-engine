@@ -30,6 +30,8 @@ export const RevisionView = z.object({
   sourcesUsed: z.array(z.object({ url: z.string().min(1), title: z.string().optional() })),
   claimsToVerify: z.array(z.string()),
   ctaUsed: z.string(),
+  /** Notes Engine 2 wrote about the draft. Read only to notice that the writing pack was a placeholder. */
+  checks: z.object({ notes: z.array(z.string()) }).optional(),
 });
 export type RevisionView = z.infer<typeof RevisionView>;
 
