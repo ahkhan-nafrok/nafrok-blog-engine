@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "description": "One category per post, at most rules.maxTags tags. Tags must come from this list.",
+  "categories": [
+    { "id": "erp", "name": "ERP", "tags": ["erp", "inventory", "billing", "manufacturing"] },
+    { "id": "crm-sales", "name": "CRM and Sales", "tags": ["crm", "sales-pipeline", "lead-management", "follow-ups"] },
+    { "id": "automation-systems", "name": "Automation and Systems", "tags": ["workflow-automation", "custom-software", "system-design"] },
+    { "id": "websites", "name": "Websites", "tags": ["business-website", "web-application", "ecommerce"] },
+    { "id": "business-operations", "name": "Business Operations", "tags": ["spreadsheets", "templates", "whatsapp-business", "indian-sme"] }
+  ]
+}
