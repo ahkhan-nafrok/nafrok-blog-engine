@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "description": "Internal pages Engine 3 may suggest next to a post. All are PLACEHOLDERS while the site is being built: set status to live when a page is published. The blog page template renders them; they are never pasted into the article body.",
+  "links": [
+    { "id": "erp-systems", "title": "ERP systems", "path": "/services/erp-systems", "status": "placeholder", "terms": ["erp", "enterprise resource planning", "inventory", "stock", "billing", "manufacturing"] },
+    { "id": "crm-pipelines", "title": "CRM pipelines", "path": "/services/crm-pipelines", "status": "placeholder", "terms": ["crm pipeline", "sales pipeline", "lead pipeline", "lead management", "follow up"] },
+    { "id": "crm-tools", "title": "CRM tools", "path": "/services/crm-tools", "status": "placeholder", "terms": ["crm", "customer relationship management", "lead tracking", "customer database"] },
+    { "id": "system-design", "title": "System design", "path": "/services/system-design", "status": "placeholder", "terms": ["system design", "software architecture", "workflow automation", "process automation", "custom software"] },
+    { "id": "web-development", "title": "Web development", "path": "/services/web-development", "status": "placeholder", "terms": ["website", "web development", "ecommerce", "web application"] }
+  ]
+}
