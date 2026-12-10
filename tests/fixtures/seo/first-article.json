@@ -1,0 +1,326 @@
+{
+  "packet": {
+    "_id": "pkt_top_400f9077-0679-4a4b-898a-6c4157d853d5_v1",
+    "packetVersion": 1,
+    "topicId": "top_400f9077-0679-4a4b-898a-6c4157d853d5",
+    "siteId": "nafrok",
+    "createdAt": "2026-11-22T22:10:22.246Z",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "ruleVersions": {
+      "site": 1,
+      "seeds": 1,
+      "exclusions": 1,
+      "servicesMap": 1,
+      "thresholds": 1,
+      "limits": 6,
+      "feeds": 1,
+      "competitors": 3,
+      "heavyDomains": 1,
+      "qualityGate": 1,
+      "briefPrompt": 1
+    },
+    "workingTitle": "Sales Pipeline Template for Indian SMEs: Start in a Spreadsheet, Then Move to CRM",
+    "description": "For Indian SME owners and sales managers tracking prospects across spreadsheets, Tally and WhatsApp, this guide provides a practical Sales pipeline template and explains how to adapt it to the way their team sells. It must answer what fields to track, which stages to use, how to keep deal records current, and when a spreadsheet is no longer enough to move the process into a CRM. Keep the scope on a usable sales-opportunity tracker and a sensible CRM handoff, not a full sales playbook or a comparison of CRM products.",
+    "targetReader": "An Indian SME owner or sales manager whose team tracks prospects across spreadsheets, Tally and WhatsApp and is considering a CRM.",
+    "searchIntent": "transactional",
+    "funnelStage": "consideration",
+    "topicType": "evergreen",
+    "timeSensitive": false,
+    "primaryKeyword": "Sales pipeline template",
+    "secondaryKeywords": [
+      "Sales pipeline template excel",
+      "Sales pipeline template Google Sheets",
+      "Pipeline spreadsheet template"
+    ],
+    "relatedQuestions": [
+      "What are the 5 stages of a sales pipeline?",
+      "How do I create a sales pipeline?",
+      "What is a sales pipeline?",
+      "Which CRM is best for managing sales pipelines?"
+    ],
+    "mustCover": [
+      "Provide a simple, spreadsheet-ready template with fields for prospect and contact details, lead source, deal stage, deal value, owner, next action, follow-up date and expected close date.",
+      "Suggest practical example stages, such as new inquiry, qualified, discussion, proposal, negotiation, won and lost, while making clear that stage names should reflect the business's real sales process.",
+      "Explain how to define what needs to happen for a deal to enter or leave each stage so the team applies the labels consistently.",
+      "Show how to adapt the template for leads arriving through channels such as WhatsApp, including recording the source and the agreed next action without implying automatic integrations.",
+      "Explain simple upkeep habits: assign an owner, record the next action, update the stage after meaningful progress and close out won or lost deals.",
+      "Describe signs that a spreadsheet is becoming difficult to manage and how to transfer the team's agreed stages and fields into a CRM pipeline."
+    ],
+    "mustAvoid": [
+      "Do not present the example stages as a universal or mandatory sales process.",
+      "Do not claim that the template automatically connects to WhatsApp, Tally or any CRM.",
+      "Do not turn the article into a CRM product ranking or claim that one CRM is best for every SME."
+    ],
+    "outlineGaps": [
+      "What Is a Sales Pipeline Template?",
+      "Simple Sales Pipeline Template",
+      "When to use a spreadsheet as a sales pipeline template",
+      "Basic details",
+      "Deal stages",
+      "Expected close date",
+      "Deal owner",
+      "Clear next steps",
+      "Customize sales funnel stages",
+      "What are the main sales pipeline stages?"
+    ],
+    "keyFacts": [
+      {
+        "statement": "Download free sales pipeline templates in Microsoft Word, Excel, PowerPoint, Google Docs, and Google Sheets formats.",
+        "sourceUrl": "https://www.smartsheet.com/content/sales-pipeline-template",
+        "retrievedAt": "2026-11-22T22:09:50.903Z"
+      },
+      {
+        "statement": "Add custom stages, track metrics and improve your sales process.",
+        "sourceUrl": "https://salesflare.com/templates/free-sales-funnel-template",
+        "retrievedAt": "2026-11-22T22:09:50.903Z"
+      }
+    ],
+    "angle": "Treat the spreadsheet as a practical way to make the SME's sales process visible and agree on stage definitions before moving that process into a CRM.",
+    "suggestedCTA": "Talk to NAFROK about mapping your adapted template into a CRM pipeline that fits your team's sales process. (CRM pipelines, https://nafrok.com/services/crm-pipelines)",
+    "sources": [
+      {
+        "url": "https://salesflare.com/templates/free-sales-funnel-template",
+        "title": "Free Sales Funnel Template: Excel & Google Sheets | Salesflare",
+        "retrievedAt": "2026-11-22T22:09:50.903Z"
+      },
+      {
+        "url": "https://www.smartsheet.com/content/sales-pipeline-template",
+        "title": "Free Sales Pipeline Templates | Smartsheet",
+        "retrievedAt": "2026-11-22T22:09:50.903Z"
+      },
+      {
+        "url": "https://www.pipedrive.com/en/blog/sales-pipeline-template",
+        "title": "3 Ways SMBs Can Create a Sales Pipeline Template",
+        "retrievedAt": "2026-11-22T22:09:50.903Z"
+      },
+      {
+        "url": "https://www.goodday.work/templates/sales-pipeline",
+        "title": "Free sales pipeline template",
+        "retrievedAt": "2026-11-22T22:09:50.903Z"
+      },
+      {
+        "url": "https://www.airtable.com/templates/sales-pipeline/expuCeCuZwIAc89uI",
+        "title": "Free Sales Pipeline Templates 2026, Full Sales Funnel - Airtable",
+        "retrievedAt": "2026-11-22T22:09:50.903Z"
+      }
+    ],
+    "riskFlags": [],
+    "metrics": {
+      "volume": "not measured",
+      "competitionProxy": {
+        "value": 1,
+        "method": "heavy domains among the top results (proxy, not measured keyword difficulty)",
+        "label": "proxy, not measured keyword difficulty"
+      }
+    },
+    "registryVerdict": {
+      "verdict": "OK",
+      "ruleId": "NONE",
+      "matchedTopicIds": [],
+      "similarity": null
+    },
+    "trail": {
+      "serpQuery": "Sales pipeline template",
+      "serpRetrievedAt": "2026-11-22T22:09:50.903Z",
+      "relatedSearches": [
+        "Sales pipeline template excel",
+        "Sales pipeline template excel free download",
+        "Sales pipeline template pdf",
+        "Sales pipeline template Google Sheets",
+        "Best sales pipeline Excel template",
+        "Free pipeline template",
+        "Pipeline spreadsheet template",
+        "Sales pipeline template by indzara"
+      ],
+      "peopleAlsoAsk": [
+        "What are the 5 stages of a sales pipeline?",
+        "How do I create a sales pipeline?",
+        "What is a sales pipeline?",
+        "Which CRM is best for managing sales pipelines?"
+      ],
+      "skipped": [],
+      "gate": {
+        "version": 1,
+        "notes": []
+      },
+      "pages": []
+    }
+  },
+  "article": {
+    "_id": "art_2fb00a90-288b-49b1-8fc2-bbc4287429bd",
+    "siteId": "nafrok",
+    "topicId": "top_400f9077-0679-4a4b-898a-6c4157d853d5",
+    "displayKeyword": "Sales pipeline template",
+    "packetVersion": 1,
+    "status": "drafted",
+    "lengthMode": "long",
+    "draftUnits": [],
+    "currentRevision": 1,
+    "statusHistory": [
+      {
+        "from": null,
+        "to": "requested",
+        "at": "2026-12-01T22:50:56.524Z",
+        "by": "admin",
+        "note": "write requested"
+      },
+      {
+        "from": "requested",
+        "to": "writing",
+        "at": "2026-12-01T22:51:00.711Z",
+        "by": "system"
+      },
+      {
+        "from": "writing",
+        "to": "drafted",
+        "at": "2026-12-01T22:52:12.753Z",
+        "by": "system",
+        "note": "checks passed (1384 words)"
+      }
+    ],
+    "createdAt": "2026-12-01T22:50:56.524Z",
+    "updatedAt": "2026-12-01T22:52:12.753Z",
+    "outline": {
+      "title": "Sales Pipeline Template for Indian SMEs",
+      "summary": "Learn how to track sales opportunities in a spreadsheet, choose useful stages and keep deal records current. You will also learn when a spreadsheet may no longer be enough and how to move your process into a CRM.",
+      "sections": [
+        {
+          "id": "s1",
+          "heading": "",
+          "purpose": "Answer directly: start with a spreadsheet that tracks each opportunity, its stage and next action. Define a sales pipeline and customer relationship management (CRM) software briefly, and note when a CRM may help.",
+          "covers": [],
+          "kind": "intro",
+          "targetWords": 100,
+          "unit": 1
+        },
+        {
+          "id": "s2",
+          "heading": "Use a spreadsheet-ready template",
+          "purpose": "Provide a copyable Markdown table with a blank row and fields for prospect, contact details, lead source, stage, value, owner, next action, follow-up date and expected close date. Note that it works in Excel or Google Sheets.",
+          "covers": [
+            0
+          ],
+          "kind": "body",
+          "targetWords": 260,
+          "unit": 1
+        },
+        {
+          "id": "s3",
+          "heading": "Choose stages that match your sales process",
+          "purpose": "Suggest new inquiry, qualified, discussion, proposal, negotiation, won and lost as examples. Explain that you should rename, add or remove stages to reflect how your business sells.",
+          "covers": [
+            1
+          ],
+          "kind": "body",
+          "targetWords": 230,
+          "unit": 2
+        },
+        {
+          "id": "s4",
+          "heading": "Agree on when a deal changes stage",
+          "purpose": "Show how to define what must happen before a deal enters or leaves each stage. Use a short example to help the team apply labels consistently.",
+          "covers": [
+            2
+          ],
+          "kind": "body",
+          "targetWords": 170,
+          "unit": 2
+        },
+        {
+          "id": "s5",
+          "heading": "Record leads from each channel",
+          "purpose": "Explain how to enter a lead arriving through WhatsApp, including its source and agreed next action. Keep entry manual and do not imply automatic connections to WhatsApp, Tally or a CRM.",
+          "covers": [
+            3
+          ],
+          "kind": "body",
+          "targetWords": 150,
+          "unit": 2
+        },
+        {
+          "id": "s6",
+          "heading": "Keep deal records current",
+          "purpose": "Set out a simple review habit: assign an owner, record the next action and follow-up date, update stages after meaningful progress, and mark won or lost deals closed.",
+          "covers": [
+            4
+          ],
+          "kind": "body",
+          "targetWords": 155,
+          "unit": 3
+        },
+        {
+          "id": "s7",
+          "heading": "Know when to move the pipeline to a CRM",
+          "purpose": "Describe signs that the spreadsheet is hard to manage. Explain how to check records and transfer the team's agreed fields, stages and ownership into a CRM pipeline without recommending a product.",
+          "covers": [
+            5
+          ],
+          "kind": "body",
+          "targetWords": 210,
+          "unit": 3
+        },
+        {
+          "id": "s8",
+          "heading": "Plan your next step",
+          "purpose": "Help the reader decide whether to refine the spreadsheet or discuss a CRM pipeline. End with one invitation to discuss CRM pipelines with NAFROK.",
+          "covers": [],
+          "kind": "cta",
+          "targetWords": 100,
+          "unit": 3
+        }
+      ]
+    }
+  },
+  "revision": {
+    "_id": "arv_art_2fb00a90-288b-49b1-8fc2-bbc4287429bd_1",
+    "articleId": "art_2fb00a90-288b-49b1-8fc2-bbc4287429bd",
+    "topicId": "top_400f9077-0679-4a4b-898a-6c4157d853d5",
+    "siteId": "nafrok",
+    "revision": 1,
+    "source": "engine2",
+    "title": "Sales Pipeline Template for Indian SMEs",
+    "summary": "Learn how to track sales opportunities in a spreadsheet, choose useful stages and keep deal records current. You will also learn when a spreadsheet may no longer be enough and how to move your process into a CRM.",
+    "bodyMarkdown": "A sales pipeline template can start as a spreadsheet with one row for each opportunity, its current stage and the next action. This gives you a shared view of potential sales without choosing new software first.\n\nA sales pipeline is a view of the opportunities your team is working on, from an initial enquiry to a possible sale. Customer relationship management (CRM) software helps you organise customer and prospect information and track sales activity. It may help when a spreadsheet becomes difficult for your team to manage. Start by agreeing on how you sell; the tool can follow that process.\n\n## Use a spreadsheet-ready template\n\nCopy this table into Excel or Google Sheets and add one row for each opportunity. If the same prospect has two separate opportunities, give each one its own row so you can record a different value and next action.\n\n| Prospect | Contact details | Lead source | Stage | Deal value | Owner | Next action | Follow-up date | Expected close date |\n|---|---|---|---|---|---|---|---|---|\n|  |  |  |  |  |  |  |  |  |\n\nUse the columns as follows:\n\n- Prospect: the person or business considering a purchase.\n- Contact details: a name and the phone number or email address your team needs to reach them.\n- Lead source: where the enquiry came from, such as a referral.\n- Stage: the current position of the opportunity in your sales process.\n- Deal value: the estimated amount of the potential sale. Treat it as an estimate, not confirmed revenue.\n- Owner: the person responsible for moving the opportunity forward.\n- Next action: a specific task, such as calling the prospect to discuss a quote.\n- Follow-up date: when the owner plans to take that action.\n- Expected close date: when you expect a decision, which may differ from the follow-up date.\n\nUse the same date format throughout the sheet so your team can read and sort dates consistently. You can add columns for information your business needs, but keep the starting sheet small enough that people will use it. Limit access to the people who need the contact details.\n\n## Choose stages that match your sales process\n\nChoose stages that describe how a potential sale moves through your business. The labels should help you see what has happened, not force every customer through the same process.\n\nYou could start with these examples:\n\n- New inquiry: someone has contacted you or your team has identified a potential customer.\n- Qualified: you have checked that the customer has a need your business can address.\n- Discussion: you are talking through the customer's requirements.\n- Proposal: you have sent an offer or quotation.\n- Negotiation: you are discussing changes to the offer or terms.\n- Won: the customer has agreed to buy.\n- Lost: the opportunity will not go ahead.\n\nThese are examples, not required steps. A business that sells standard items may not need separate discussion and negotiation stages. A business that prepares detailed quotations might need a separate stage for gathering requirements before it sends a proposal.\n\nRename stages in words your team already uses. Add one when it represents a meaningful step in your sales process, and remove one if nobody can explain what it tells you. Keep won and lost outcomes distinct from opportunities that are still active, so you can see where attention is needed.\n\nBefore settling on the list, ask the people who handle inquiries and quotations to walk through a recent sale. Check whether the stages describe what actually happened, including any steps that were skipped.\n\n## Agree on when a deal changes stage\n\nGive each stage a clear entry condition: something that must have happened before a deal receives that label. Also agree on what happens next, so the team knows when to move it out of that stage.\n\nFor example, a deal enters ‘Proposal’ only after the quotation has been sent to the customer. It stays there while you wait for a response. If the customer asks to change the terms, it moves to ‘Negotiation’; if the customer accepts or declines, it moves to the agreed outcome stage.\n\nWrite these conditions beside your stage list and review them with the team. Use actions that someone can check, such as ‘quotation sent’, rather than vague descriptions such as ‘customer interested’. For a lost deal, agree what counts as a definite outcome rather than a delayed response.\n\nTest the definitions against a few current deals. If two people would choose different labels for the same situation, clarify the wording before they update the sheet. A deal can skip a stage if that reflects what actually happened.\n\n## Record leads from each channel\n\nEnter each inquiry in the same sheet, regardless of how it reaches you. Use the source field to record the channel, such as a messaging app, phone call, referral or website inquiry. This helps you see where a conversation began without treating each channel as a separate sales process.\n\nFor a message inquiry, create a row manually. Add the contact and business details you have, select the appropriate stage, and record the source as the messaging channel. If the customer has agreed to a follow-up, note the action and date in the relevant fields.\n\nFor example, the next action might be ‘Call to discuss requirements on the agreed date’. If no action has been agreed yet, note that you need to arrange one rather than presenting it as a customer commitment.\n\nThe sheet is a record your team updates; it does not need to connect automatically to the messaging app.\n\n## Keep deal records current\n\nGive each deal one owner who is responsible for keeping its record current. Other people can help, but a named owner makes it clear who checks what happens next.\n\nSet aside a regular time to review open deals. The owner can check whether each record has a useful next action and a follow-up date, and whether that date is still realistic. If a customer has not responded, record what the team will do next rather than leaving an old date in place.\n\nUpdate the stage when meaningful progress meets your team’s agreed rule. A conversation alone may not justify a move if the required evidence is still missing. Add a brief note so someone else can understand the change.\n\nWhen a deal is won or lost, mark it closed rather than leaving it among active opportunities. Where useful, note the reason for a loss. Closed records can still help the team review what happened without making the open pipeline look larger than it is.\n\n## Know when to move the pipeline to a CRM\n\nA spreadsheet can remain useful as long as your team can keep it accurate and find what it needs. Consider a CRM pipeline when the sheet itself starts getting in the way of following up.\n\nLook for signs such as:\n\n- People maintain separate copies and are unsure which one is current.\n- Updates overwrite each other or owners miss changes made by colleagues.\n- Finding overdue follow-ups takes too much manual checking.\n- Deal history is scattered across notes, messages and several sheets.\n- Managers cannot easily see who owns an opportunity or what happens next.\n\nBefore transferring records, agree on which sheet is the working version. Remove duplicate entries carefully, check contact details and close deals that are no longer active. Ask owners to review uncertain records rather than guessing their status.\n\nList the fields and stages your team actually uses, along with the rule for entering each stage. Match those fields to the new system, including the deal owner, next action and follow-up date. If a field has no obvious place, decide where it should go before moving the data.\n\nTry the transfer with a small set of records first. Check that stages, ownership and notes appear as intended, then correct any mismatches before transferring the rest. Keep the original sheet available for comparison while the team checks its work.\n\n## Plan your next step\n\nChoose the next step based on how well your team can use the current sheet. If owners can find their deals and keep follow-ups current, refine the fields and review habit before adding another tool. Ask the team what is unclear, then test a small change rather than redesigning everything at once.\n\nIf keeping the sheet reliable has become a regular struggle, write down the problems you need a CRM pipeline to solve. Take your agreed stages, fields and ownership rules into that discussion.\n\nTo explore that move, talk to NAFROK about [CRM pipelines](https://nafrok.com/services/crm-pipelines).",
+    "sourcesUsed": [
+      {
+        "url": "https://www.smartsheet.com/content/sales-pipeline-template",
+        "title": "Free Sales Pipeline Templates | Smartsheet"
+      }
+    ],
+    "claimsToVerify": [],
+    "unresolvedQuestions": [],
+    "wordCount": 1384,
+    "ctaUsed": "To explore that move, talk to NAFROK about [CRM pipelines](https://nafrok.com/services/crm-pipelines).",
+    "checks": {
+      "version": 2,
+      "passed": true,
+      "failures": [],
+      "notes": [
+        "mustAvoid, check by reading: Do not present the example stages as a universal or mandatory sales process.",
+        "mustAvoid, check by reading: Do not claim that the template automatically connects to WhatsApp, Tally or any CRM.",
+        "mustAvoid, check by reading: Do not turn the article into a CRM product ranking or claim that one CRM is best for every SME.",
+        "written with the PLACEHOLDER writing pack; voice and brand facts are not the owner's yet"
+      ]
+    },
+    "ruleVersions": {
+      "writerLimits": 2,
+      "writerRules": 2,
+      "writerPack": 1,
+      "writerOutlinePrompt": 2,
+      "writerDraftPrompt": 1,
+      "writerChecks": 1,
+      "packetVersion": 1
+    },
+    "models": [
+      "gpt-6.1-terra"
+    ],
+    "tokens": {
+      "input": 13770,
+      "output": 4612
+    },
+    "costUsd": 0.03683,
+    "createdAt": "2026-12-01T22:52:12.734Z"
+  }
+}
