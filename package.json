@@ -43,7 +43,9 @@
     "seo:db-init": "tsx --env-file=.env.local scripts/seo-db-init.mts",
     "seo:analyse": "tsx --env-file=.env.local scripts/seo-analyse.mts",
     "seo:preview": "tsx --env-file=.env.local scripts/seo-preview.mts",
-    "seo:prepare": "tsx --env-file=.env.local scripts/seo-prepare.mts"
+    "seo:prepare": "tsx --env-file=.env.local scripts/seo-prepare.mts",
+    "seo:pause": "tsx --env-file=.env.local scripts/seo-pause.mts pause",
+    "seo:resume": "tsx --env-file=.env.local scripts/seo-pause.mts resume"
   },
   "dependencies": {
     "cheerio": "1.2.0",

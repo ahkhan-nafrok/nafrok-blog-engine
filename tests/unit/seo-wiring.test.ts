@@ -74,3 +74,15 @@ describe("other Mongo stores", () => {
     expect(await new MongoSeoSettingsStore(driver({ findOne: () => ({ paused: false }) }).db).isPaused("nafrok")).toBe(false);
   });
 });
+
+describe("production drafter choice", () => {
+  it("is inert unless SEO_DRAFTER is exactly 'standin'", async () => {
+    vi.doMock("@/lib/db/client", () => ({ getDb: async () => ({}) }));
+    const { pickDrafter } = await import("@/lib/seo-deps");
+    expect(pickDrafter(undefined).ready).toBe(false);
+    expect(pickDrafter("").ready).toBe(false);
+    expect(pickDrafter("STANDIN").ready).toBe(false);
+    expect(pickDrafter("standin").ready).toBe(true);
+    expect(pickDrafter("standin").id).toBe("standin-v1");
+  });
+});
