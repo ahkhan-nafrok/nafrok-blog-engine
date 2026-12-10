@@ -151,4 +151,49 @@ export default defineConfig([
       ],
     },
   },
+
+  // Boundary 5: Engine 3 (SEO) imports nothing from Engine 1 or Engine 2: no engine code, schemas, config, wiring or
+  // repositories. It states what it reads in src/engines/seo/contract.ts and reaches data through ports.
+  // Listed last because in flat config the last matching block replaces the rule's options.
+  // The reverse direction (Engines 1 and 2 never import Engine 3) is enforced by tests/unit/seo-boundary.test.ts.
+  {
+    files: ["src/engines/seo/**/*.ts", "src/schemas/seo/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/engines/research",
+                "@/engines/research/*",
+                "@/engines/writer",
+                "@/engines/writer/*",
+                "@/engines/audit",
+                "@/engines/audit/*",
+                "@/schemas/writer",
+                "@/schemas/writer/*",
+                "@/schemas/topic-packet",
+                "@/schemas/topic",
+                "**/research/**",
+                "**/writer/**",
+              ],
+              message: "Engine 3 reads saved records through its own contract; it never imports Engine 1 or 2.",
+            },
+            {
+              group: ["@/lib/config/engine-1", "@/lib/config/engine-2", "@/lib/brief-deps", "@/lib/research-deps", "@/lib/writer-deps", "@/lib/writer-model", "@/lib/ai/factory"],
+              message: "Engine 3 has its own config and wiring.",
+            },
+            { group: ["@/lib/db/*"], message: "Use the ports in src/engines/seo/ports.ts.", allowTypeImports: true },
+            { group: [...vendorSdks], message: "Use src/lib/ai.", allowTypeImports: true },
+            { group: ["mongodb"], message: "Use src/lib/db.", allowTypeImports: true },
+            {
+              group: ["next", "next/*", "inngest", "inngest/*", "@/app/*", "@/inngest/*"],
+              message: "Keep engines framework-free.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);
