@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "description": "How a post is presented. The site base URL comes from config/shared/site.json. Publisher logo and profile links are still to be supplied.",
+  "blogPath": "/blog",
+  "language": "en-IN",
+  "robots": "index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1",
+  "titleSuffix": " | NAFROK",
+  "author": { "type": "Person", "name": "A H Khan", "jobTitle": "AI Researcher", "url": "https://ahmedhussainkhan.me/" },
+  "publisher": { "name": "NAFROK", "logoUrl": null, "sameAs": [] },
+  "faqJsonLd": false,
+  "imageRequired": true,
+  "imageRatios": ["16:9", "4:3", "1:1"]
+}
