@@ -57,14 +57,25 @@ export interface SeoPacketStore {
   findByHash(siteId: string, articleId: string, articleRevision: number, inputHash: string): Promise<SeoPacketDoc | null>;
   nextSeoRevision(siteId: string, articleId: string, articleRevision: number): Promise<number>;
   insert(doc: SeoPacketDoc): Promise<"inserted" | "duplicate">;
+  /** The newest packet (highest seoRevision) for one article revision. */
+  findLatest(siteId: string, articleId: string, articleRevision: number): Promise<SeoPacketDoc | null>;
+  /** The newest packet written by the MODEL (source engine3) for one article revision: the source of the generated values. */
+  findLatestModel(siteId: string, articleId: string, articleRevision: number): Promise<SeoPacketDoc | null>;
+  get(siteId: string, packetId: string): Promise<SeoPacketDoc | null>;
+  /** Newest first, across all revisions of the article. */
+  listForArticle(siteId: string, articleId: string, limit: number): Promise<SeoPacketDoc[]>;
 }
 
 export interface SeoOverrideStore {
   list(siteId: string, articleId: string): Promise<SeoOverrideDoc[]>;
+  /** One row per (article, field); saving the same field again replaces it. */
+  set(doc: SeoOverrideDoc): Promise<void>;
+  remove(siteId: string, articleId: string, field: SeoOverrideDoc["field"]): Promise<void>;
 }
 
 export interface SeoSettingsStore {
   isPaused(siteId: string): Promise<boolean>;
+  setPaused(siteId: string, paused: boolean, by: string, now: Date): Promise<void>;
 }
 
 export interface SeoBudget {
