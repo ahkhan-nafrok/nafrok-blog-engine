@@ -65,6 +65,10 @@ export function memoryStores(clock: { now: Date }) {
   const packetStore: SeoPacketStore = {
     async findByHash(s, a, r, h) { return structuredClone([...packets].reverse().find((p) => p.siteId === s && p.articleId === a && p.articleRevision === r && p.inputHash === h) ?? null); },
     async nextSeoRevision(s, a, r) { return Math.max(0, ...packets.filter((p) => p.siteId === s && p.articleId === a && p.articleRevision === r).map((p) => p.seoRevision)) + 1; },
+    async findLatest(s, a, r) { return structuredClone([...packets].filter((p) => p.siteId === s && p.articleId === a && p.articleRevision === r).sort((x, y) => y.seoRevision - x.seoRevision)[0] ?? null); },
+    async findLatestModel(s, a, r) { return structuredClone([...packets].filter((p) => p.siteId === s && p.articleId === a && p.articleRevision === r && p.source === "engine3").sort((x, y) => y.seoRevision - x.seoRevision)[0] ?? null); },
+    async get(s, id) { return structuredClone(packets.find((p) => p.siteId === s && p._id === id) ?? null); },
+    async listForArticle(s, a, n) { return structuredClone(packets.filter((p) => p.siteId === s && p.articleId === a).reverse().slice(0, n)); },
     async insert(doc) {
       if (packets.some((p) => p.articleId === doc.articleId && p.articleRevision === doc.articleRevision && p.seoRevision === doc.seoRevision)) return "duplicate";
       packets.push(structuredClone(doc));
@@ -85,8 +89,12 @@ export function memoryStores(clock: { now: Date }) {
     },
     async remove(s, slug) { const r = slugRows.get(slugKey(s, slug)); if (r && r.state === "reserved" && !r.active) slugRows.delete(slugKey(s, slug)); },
   };
-  const overrideStore: SeoOverrideStore = { async list(s, a) { return structuredClone(overrides.filter((o) => o.siteId === s && o.articleId === a)); } };
-  const settings: SeoSettingsStore = { async isPaused() { return flags.paused; } };
+  const overrideStore: SeoOverrideStore = {
+    async list(s, a) { return structuredClone(overrides.filter((o) => o.siteId === s && o.articleId === a)); },
+    async set(doc) { const i = overrides.findIndex((o) => o._id === doc._id); if (i >= 0) overrides[i] = structuredClone(doc); else overrides.push(structuredClone(doc)); },
+    async remove(s, a, f) { const i = overrides.findIndex((o) => o.siteId === s && o.articleId === a && o.field === f); if (i >= 0) overrides.splice(i, 1); },
+  };
+  const settings: SeoSettingsStore = { async isPaused() { return flags.paused; }, async setPaused(_s, p) { flags.paused = p; } };
   return { states, packets, slugRows, overrides, flags, stateStore, packetStore, slugStore, overrideStore, settings, clock };
 }
 
