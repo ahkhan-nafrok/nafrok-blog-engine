@@ -22,6 +22,8 @@ export type AssembleContext = {
   now: Date;
   /** The article's currentRevision read just now (S11). */
   articleRevisionNow: number;
+  /** "human" when you saved overrides on the SEO screen (no model involved). Defaults to "engine3". */
+  source?: "engine3" | "human";
   /** Set once Engine 4 has published and frozen this article's slug: it can no longer change. */
   frozenSlug?: string;
   /** Whether the slug the packet will use is free, already this article's, or held by another article. Looked up by the caller. */
@@ -215,7 +217,8 @@ export function assemblePacket(input: SeoInput, draft: SeoDraft, meta: DraftMeta
     articleRevision: input.revision.revision,
     packetVersion: input.article.packetVersion,
     seoRevision: ctx.seoRevision,
-    source: "engine3" as const,
+    source: ctx.source ?? ("engine3" as const),
+    modelDraft: draft,
     inputHash: ctx.inputHash,
     titleTag,
     titleOptions: passingTitles,
