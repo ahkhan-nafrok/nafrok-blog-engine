@@ -4,7 +4,7 @@ import type { SeoDraft } from "@/schemas/seo/draft";
 import { SeoPacketDoc, type PublishBlocker } from "@/schemas/seo/store";
 import { ANALYSIS_VERSION, analyseArticle } from "../analyse/analyse";
 import type { OtherPost } from "../analyse/reports";
-import { contentStems } from "../analyse/text";
+import { contentStems, coverage } from "../analyse/text";
 import type { SeoInput } from "../contract";
 import { claimProblem, lengthProblem, looksInjected, metaLimits, slugProblem, titleLimits, type Failure } from "./checks";
 import { buildJsonLd, jsonLdProblems } from "./jsonld";
@@ -76,6 +76,7 @@ export function assemblePacket(input: SeoInput, draft: SeoDraft, meta: DraftMeta
     ["main keyword you set", overrides.primaryKeyword],
     ["secondary keywords you set", overrides.secondaryKeywords],
   ];
+  // Held at once, on purpose: no more paid calls on text that looks like an attack. A person decides (regenerate or set the field).
   for (const [what, v] of ownText) for (const t of ([] as string[]).concat(v ?? [])) modelText.push([what, t]);
   for (const [what, t] of modelText) if (looksInjected(t)) fail("S7", `The ${what} contains markup, a link or an instruction.`, false);
   const altProblem = claimProblem(draft.suggestedAlt, article);
@@ -96,10 +97,16 @@ export function assemblePacket(input: SeoInput, draft: SeoDraft, meta: DraftMeta
     for (const raw of draft.titleOptions) {
       const t = suffixed(raw.trim());
       const p = lengthProblem(t, tMin, tMax) ?? claimProblem(raw, article);
-      if (!p) {
-        titleTag ||= t;
-        passingTitles.push(raw.trim());
-      } else reasons.push(`"${raw}": ${p}`);
+      if (!p) passingTitles.push(raw.trim());
+      else reasons.push(`"${raw}": ${p}`);
+    }
+    // Precision: the best passing title is the first one that carries every meaningful word of the main keyword.
+    const kwStems = contentStems(eff.packet.primaryKeyword);
+    const best = passingTitles.find((t) => kwStems.length > 0 && coverage(kwStems, t) === 1) ?? passingTitles[0];
+    if (best) {
+      passingTitles.splice(passingTitles.indexOf(best), 1);
+      passingTitles.unshift(best);
+      titleTag = suffixed(best);
     }
     if (!titleTag) fail("S2", `No title option passed. ${reasons.join("; ")}`, true);
   }
@@ -114,15 +121,15 @@ export function assemblePacket(input: SeoInput, draft: SeoDraft, meta: DraftMeta
     if (p) warnings.push(`Your description: ${p}.`);
   } else {
     const reasons: string[] = [];
+    const okMeta: string[] = [];
     for (const raw of draft.metaOptions) {
       const t = raw.trim();
       const p = lengthProblem(t, mMin, mMax) ?? claimProblem(t, article);
-      if (!p) {
-        metaDescription = t;
-        break;
-      }
-      reasons.push(`"${clip(t, 40)}": ${p}`);
+      if (!p) okMeta.push(t);
+      else reasons.push(`"${clip(t, 40)}": ${p}`);
     }
+    const mk = contentStems(eff.packet.primaryKeyword);
+    metaDescription = okMeta.find((t) => mk.length > 0 && coverage(mk, t) === 1) ?? okMeta[0] ?? "";
     if (!metaDescription) fail("S3", `No description option passed. ${reasons.join("; ")}`, true);
   }
 
