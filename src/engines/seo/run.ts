@@ -73,6 +73,13 @@ async function overridesOf(deps: SeoRunDeps, articleId: string): Promise<Overrid
   return Object.fromEntries(rows.map((r) => [r.field, r.value]));
 }
 
+/** The most one call of this tier can cost (full input and output ceilings at the configured price). */
+export function worstCaseUsd(config: SeoConfig, tier: "primary" | "escalation"): number {
+  const c = config.limits.modelCalls.e3_seo;
+  const p = config.limits.pricing[tier];
+  return (c.maxInputTokens * p.inputUsdPerMillion + c.maxOutputTokens * p.outputUsdPerMillion) / 1_000_000;
+}
+
 /** Plan of model attempts: the cheap model first, the strong model last, never more than the run budget allows. */
 export function attemptPlan(config: SeoConfig): Array<"primary" | "escalation"> {
   const l = config.limits;
@@ -182,6 +189,8 @@ export async function runSeoPrepare(makeDeps: SeoDepsFactory, step: SeoStepApi, 
   let calls = 0;
   let cost = 0;
   let last: Failure[] = [];
+  // What the whole run has used so far, so the saved packet records failed attempts too, not only the last call.
+  const total: DraftMeta = { models: [], tokens: { input: 0, output: 0 }, costUsd: 0 };
   for (let i = 0; i < plan.length; i++) {
     const n = i + 1;
     const tier = plan[i]!;
@@ -198,8 +207,20 @@ export async function runSeoPrepare(makeDeps: SeoDepsFactory, step: SeoStepApi, 
       const eff = effectiveInput(g.input, await overridesOf(deps, req.articleId));
       const analysis = analyseArticle(eff, deps.config, { now: deps.now() });
       try {
+        // The monthly sub-budget is re-read before every model call, not only when the run starts.
+        const month = await deps.budget.monthToDateUsd();
+        if (month + worstCaseUsd(deps.config, tier) >= deps.config.limits.monthlySubBudgetUsd) return { kind: "known", failureKind: "budget", reason: `Engine 3's monthly budget of $${deps.config.limits.monthlySubBudgetUsd} is used up ($${month.toFixed(3)}).` };
         const r = await deps.drafter.draft({ input: eff, analysis, config: deps.config, tier, attempt: n, problems, runId: gate.runId });
-        return { kind: "drafted", draft: r.draft, meta: r.meta };
+        // The usage log is the truth for money spent (an unusable answer still costs); never report less than it says.
+        const used = deps.drafter.runUsage ? await deps.drafter.runUsage(gate.runId).catch(() => undefined) : undefined;
+        const meta = used
+          ? {
+              ...r.meta,
+              costUsd: Math.max(r.meta.costUsd, used.costUsd - cost),
+              tokens: { input: Math.max(r.meta.tokens.input, (used.inputTokens ?? 0) - total.tokens.input), output: Math.max(r.meta.tokens.output, (used.outputTokens ?? 0) - total.tokens.output) },
+            }
+          : r.meta;
+        return { kind: "drafted", draft: r.draft, meta };
       } catch (e) {
         if (e instanceof SeoKnownFailure) return { kind: "known", failureKind: e.kind, reason: short(e.message) };
         throw e;
@@ -213,15 +234,23 @@ export async function runSeoPrepare(makeDeps: SeoDepsFactory, step: SeoStepApi, 
     }
     calls += 1;
     cost += attempt.meta.costUsd;
+    total.models = [...new Set([...total.models, ...attempt.meta.models])];
+    total.tokens = { input: total.tokens.input + attempt.meta.tokens.input, output: total.tokens.output + attempt.meta.tokens.output };
+    total.costUsd = cost;
 
     const parsed = SeoDraft.safeParse(attempt.draft);
     const check = await step.run(`check-${n}`, async (): Promise<Check> => {
       if (!parsed.success) {
+        const u = attempt.draft as { unusable?: string; detail?: string } | null;
+        if (u && typeof u === "object" && typeof u.unusable === "string") {
+          const why = u.unusable === "truncated" ? "was cut off before it finished. Be shorter: keep imageBrief to two sentences and give exactly the required number of options" : "was not valid for the required shape. Return only the JSON object with every field";
+          return { status: "retry", failures: [{ id: "S1", message: `Your last answer ${why}.${u.detail ? ` (${short(u.detail)})` : ""}`, retryable: true }] };
+        }
         const issues = parsed.error.issues.slice(0, 4).map((x) => `${x.path.join(".") || "(root)"} (${x.code})`).join(", ");
         return { status: "retry", failures: [{ id: "S1", message: `The answer does not fit the required shape: ${issues}.`, retryable: true }] };
       }
       const deps = await makeDeps();
-      const r = await assembleFor(deps, { articleId: req.articleId, revision: gate.revision, draft: parsed.data, meta: attempt.meta, packetId: "seo_00000000-0000-4000-8000-000000000000", seoRevision: 1, hash: gate.hash });
+      const r = await assembleFor(deps, { articleId: req.articleId, revision: gate.revision, draft: parsed.data, meta: { ...total }, packetId: "seo_00000000-0000-4000-8000-000000000000", seoRevision: 1, hash: gate.hash });
       if (r.stale) return { status: "stale", failures: [] };
       return { status: r.result.status, failures: r.result.failures };
     });
@@ -240,7 +269,7 @@ export async function runSeoPrepare(makeDeps: SeoDepsFactory, step: SeoStepApi, 
         }
         const seoRevision = await deps.packets.nextSeoRevision(siteId, req.articleId, gate.revision);
         const packetId = `seo_${deps.newId()}`;
-        const r = await assembleFor(deps, { articleId: req.articleId, revision: gate.revision, draft: data, meta: attempt.kind === "drafted" ? attempt.meta : { models: [], tokens: { input: 0, output: 0 }, costUsd: 0 }, packetId, seoRevision, hash: gate.hash });
+        const r = await assembleFor(deps, { articleId: req.articleId, revision: gate.revision, draft: data, meta: { ...total, models: [...total.models], tokens: { ...total.tokens } }, packetId, seoRevision, hash: gate.hash });
         if (r.stale) return { stale: true };
         if (r.result.status !== "ready") {
           const reason = summarise(r.result.failures);
