@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SiteId } from "../common";
+import { SeoDraft } from "./draft";
 
 const https = z.url({ protocol: /^https$/, hostname: z.regexes.domain });
 
@@ -37,6 +38,8 @@ export const SeoPacketDoc = z.object({
   packetVersion: rev,
   seoRevision: rev,
   source: z.enum(["engine3", "human"]),
+  /** The raw model answer this packet came from (kept so removing one of your overrides brings back the GENERATED value). */
+  modelDraft: SeoDraft.optional(),
   inputHash: z.string().min(16),
   titleTag: z.string().min(1),
   titleOptions: z.array(z.string()),
