@@ -11,7 +11,7 @@ export const SeoDraft = z.strictObject({
   metaOptions: z.array(text(300)).min(1).max(2),
   slug: text(80),
   categoryId: text(40),
-  tagIds: z.array(text(40)).min(1).max(6),
+  tagIds: z.array(text(40)).min(1).max(4),
   imageBrief: text(400),
   suggestedAlt: text(200),
 });
