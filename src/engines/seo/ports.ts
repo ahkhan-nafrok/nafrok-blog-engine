@@ -104,4 +104,6 @@ export interface SeoDrafter {
   /** False until a real model is connected (phase E3-4): the pipeline then does nothing and touches no state. */
   readonly ready: boolean;
   draft(req: DraftRequest): Promise<{ draft: unknown; meta: DraftMeta }>;
+  /** Optional: what this whole run really spent (from the usage log), so a packet records failed attempts too. */
+  runUsage?(runId: string): Promise<{ calls: number; costUsd: number; inputTokens?: number; outputTokens?: number }>;
 }
