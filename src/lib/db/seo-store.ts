@@ -74,6 +74,18 @@ export class MongoSeoPacketStore implements SeoPacketStore {
     const top = await this.col().findOne({ siteId, articleId, articleRevision }, { sort: { seoRevision: -1 }, projection: { seoRevision: 1 } });
     return (top?.seoRevision ?? 0) + 1;
   }
+  findLatest(siteId: string, articleId: string, articleRevision: number) {
+    return this.col().findOne({ siteId, articleId, articleRevision }, { sort: { seoRevision: -1 } });
+  }
+  findLatestModel(siteId: string, articleId: string, articleRevision: number) {
+    return this.col().findOne({ siteId, articleId, articleRevision, source: "engine3" }, { sort: { seoRevision: -1 } });
+  }
+  get(siteId: string, packetId: string) {
+    return this.col().findOne({ _id: packetId, siteId });
+  }
+  listForArticle(siteId: string, articleId: string, limit: number) {
+    return this.col().find({ siteId, articleId }).sort({ createdAt: -1 }).limit(limit).toArray();
+  }
   async insert(doc: SeoPacketDoc) {
     try {
       await this.col().insertOne(doc);
@@ -90,6 +102,12 @@ export class MongoSeoOverrideStore implements SeoOverrideStore {
   list(siteId: string, articleId: string) {
     return this.db.collection<SeoOverrideDoc>(SEO_COLLECTION_NAMES.overrides).find({ siteId, articleId }).toArray();
   }
+  async set(doc: SeoOverrideDoc) {
+    await this.db.collection<SeoOverrideDoc>(SEO_COLLECTION_NAMES.overrides).replaceOne({ _id: doc._id, siteId: doc.siteId }, doc, { upsert: true });
+  }
+  async remove(siteId: string, articleId: string, field: SeoOverrideDoc["field"]) {
+    await this.db.collection<SeoOverrideDoc>(SEO_COLLECTION_NAMES.overrides).deleteOne({ siteId, articleId, field });
+  }
 }
 
 /** A missing settings row counts as PAUSED: Engine 3 starts only after `seo:db-init` and an explicit resume. */
@@ -98,5 +116,9 @@ export class MongoSeoSettingsStore implements SeoSettingsStore {
   async isPaused(siteId: string) {
     const doc = await this.db.collection<SeoSettingsDoc>(SEO_COLLECTION_NAMES.settings).findOne({ _id: seoSettingsId(siteId) });
     return doc?.paused ?? true;
+  }
+  async setPaused(siteId: string, paused: boolean, by: string, now: Date) {
+    const _id = seoSettingsId(siteId);
+    await this.db.collection<SeoSettingsDoc>(SEO_COLLECTION_NAMES.settings).updateOne({ _id }, { $set: { paused, updatedAt: now, updatedBy: by }, $setOnInsert: { siteId } }, { upsert: true });
   }
 }
