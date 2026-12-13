@@ -25,7 +25,7 @@ const deps = {
   states: new MongoSeoStateStore(db),
   packets: new MongoSeoPacketStore(db),
   overrides: new MongoSeoOverrideStore(db),
-  settings: { isPaused: async () => false }, // this command is you asking explicitly, so the pause switch does not apply
+  settings: { isPaused: async () => false, setPaused: async () => undefined }, // this command is you asking explicitly, so the pause switch does not apply
   budget: { monthToDateUsd: async () => 0 },
   drafter: standinDrafter,
   config,
