@@ -42,6 +42,7 @@
     "seo:config": "tsx scripts/seo-config-check.mts",
     "seo:db-init": "tsx --env-file=.env.local scripts/seo-db-init.mts",
     "seo:analyse": "tsx --env-file=.env.local scripts/seo-analyse.mts",
+    "seo:compare": "tsx --env-file=.env.local scripts/seo-compare.mts",
     "seo:preview": "tsx --env-file=.env.local scripts/seo-preview.mts",
     "seo:prepare": "tsx --env-file=.env.local scripts/seo-prepare.mts",
     "seo:pause": "tsx --env-file=.env.local scripts/seo-pause.mts pause",
