@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- in-memory fakes of the database ports */
-import { claimDecision, nextCrashes, seoStateId } from "@/engines/seo/state";
+import { claimDecision, nextCrashes, nextRetries, seoStateId } from "@/engines/seo/state";
 import type { SeoBudget, SeoDrafter, SeoOverrideStore, SeoPacketStore, SeoSettingsStore, SeoSlugStore, SeoSource, SeoStateStore } from "@/engines/seo/ports";
 import type { SeoDepsFactory, SeoRunDeps, SeoStepApi } from "@/engines/seo/run";
 import { loadSeoConfig } from "@/lib/config/engine-3";
@@ -19,6 +19,7 @@ export function movingSource() {
     async getRevision(id, n) { return data.article._id === id ? structuredClone(revisions.get(n) ?? null) : null; },
     async getPacket(topic, v) { return data.packet.topicId === topic && data.packet.packetVersion === v ? structuredClone(data.packet) : null; },
     async listDrafted() { return data.article.status === "drafted" ? [{ articleId: data.article._id, currentRevision: data.article.currentRevision }] : []; },
+    async listDraftedPage(after, limit) { return (await this.listDrafted(limit)).filter((d) => after === null || d.articleId > after); },
     edit() {
       const n = data.article.currentRevision + 1;
       revisions.set(n, { ...data.revision, revision: n, bodyMarkdown: `${data.revision.bodyMarkdown}\n\nAn extra paragraph added in revision ${n}.` });
@@ -47,7 +48,7 @@ export function memoryStores(clock: { now: Date }) {
       if (d === "dead") { if (!doc) return "skip"; doc.status = "failed"; doc.failure = { kind: "crashed", reason: "died", at: a.now }; delete doc.runId; return "skip"; }
       if (d !== "claim") return d;
       const entry = { status: "preparing" as const, at: a.now, by: "system" as const };
-      states.set(id, { ...(doc ?? { _id: id, siteId: a.siteId, articleId: a.articleId, history: [], createdAt: a.now }), articleRevision: a.articleRevision, status: "preparing", runId: a.runId, crashes: nextCrashes(doc, a.runId), updatedAt: a.now, failure: undefined, history: [...(doc?.history ?? []), entry] } as SeoStateDoc);
+      states.set(id, { ...(doc ?? { _id: id, siteId: a.siteId, articleId: a.articleId, history: [], createdAt: a.now }), articleRevision: a.articleRevision, status: "preparing", runId: a.runId, crashes: nextCrashes(doc, a.runId), retries: nextRetries(doc, a), salted: a.salted ?? false, updatedAt: a.now, failure: undefined, history: [...(doc?.history ?? []), entry] } as SeoStateDoc);
       return "claimed";
     },
     async touch(s, a, runId, now) { const d = states.get(seoStateId(s, a)); if (d && d.status === "preparing" && d.runId === runId) { d.updatedAt = now; return true; } return false; },
