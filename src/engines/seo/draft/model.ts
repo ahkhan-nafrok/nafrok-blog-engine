@@ -38,7 +38,8 @@ export function createModelDrafter(a: { client: ModelClient; config: import("@/l
         if (!isModelError(e)) throw e;
         // Output that could not be used: money was spent, so it counts as an attempt. The checks report it and the next attempt can fix it.
         if (e.kind === "schema_invalid" || e.kind === "truncated") return { draft: { unusable: e.kind, detail: e.message }, meta: { models: [], tokens: { input: 0, output: 0 }, costUsd: 0 } };
-        throw new SeoKnownFailure(e.kind, e.message);
+        // Spend that could not be recorded is invisible to both budgets, so it must never be retried by itself.
+        throw new SeoKnownFailure(/usage log/i.test(e.message) ? "usage_log" : e.kind, e.message);
       }
     },
     ...(a.runUsage ? { runUsage: a.runUsage } : {}),
