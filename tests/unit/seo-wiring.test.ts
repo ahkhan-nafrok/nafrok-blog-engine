@@ -25,7 +25,7 @@ describe("Engine 3 wiring", () => {
     expect(seoPrepare.triggers).toEqual([{ event: "engine2/article.drafted" }, { event: "engine3/seo.requested" }]);
     expect(seoPrepare.concurrency).toEqual({ limit: 1 });
     expect(seoSweep.triggers).toEqual([{ cron: "17 * * * *" }]);
-  });
+  }, 30_000); // the first import of Inngest's function modules is slow on a cold Windows disk
 });
 
 /** A tiny driver fake that records calls, to check the conditions Engine 3 puts on its writes. */
