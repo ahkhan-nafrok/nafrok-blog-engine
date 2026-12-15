@@ -7,8 +7,10 @@ export interface SeoSource {
   getRevision(articleId: string, revision: number): Promise<unknown>;
   /** The packet with exactly this version: the brief the article was written from, never "latest". */
   getPacket(topicId: string, packetVersion: number): Promise<unknown>;
-  /** Drafted articles, newest change first. Used by the sweeper (E3-3) and the analyse script. */
+  /** Drafted articles, newest change first. Used by the SEO screen and the scripts. */
   listDrafted(limit: number): Promise<Array<{ articleId: string; currentRevision: number }>>;
+  /** Every drafted article, in id order, one page at a time (`after` = last id of the previous page). Used by the sweeper. */
+  listDraftedPage(after: string | null, limit: number): Promise<Array<{ articleId: string; currentRevision: number }>>;
 }
 
 import type { SeoSlugDoc } from "@/schemas/seo/store";
@@ -45,7 +47,7 @@ export interface SeoStateStore {
   get(siteId: string, articleId: string): Promise<SeoStateDoc | null>;
   getMany(siteId: string, articleIds: string[]): Promise<SeoStateDoc[]>;
   /** See `claimDecision` in state.ts for the rules. Re-entrant for the same runId. */
-  claim(a: { siteId: string; articleId: string; articleRevision: number; runId: string; mode: ClaimMode; now: Date }): Promise<ClaimResult>;
+  claim(a: { siteId: string; articleId: string; articleRevision: number; runId: string; mode: ClaimMode; now: Date; salted?: boolean }): Promise<ClaimResult>;
   /** Keeps a long run from being mistaken for a stuck one. */
   /** False when this run no longer holds the claim (it was taken over): the caller must stop before spending anything. */
   touch(siteId: string, articleId: string, runId: string, now: Date): Promise<boolean>;
