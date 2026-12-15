@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import { claimDecision, nextCrashes, seoStateId } from "@/engines/seo/state";
+import { claimDecision, nextCrashes, nextRetries, seoStateId } from "@/engines/seo/state";
 import type { ClaimResult, SeoOverrideStore, SeoPacketStore, SeoSettingsStore, SeoStateStore } from "@/engines/seo/ports";
 import type { SeoOverrideDoc, SeoPacketDoc, SeoSettingsDoc, SeoStateDoc } from "@/schemas/seo/store";
 import { SEO_COLLECTION_NAMES, seoSettingsId } from "./seo-collections";
@@ -30,10 +30,11 @@ export class MongoSeoStateStore implements SeoStateStore {
     }
     if (decision !== "claim") return decision;
     const crashes = nextCrashes(doc, a.runId);
+    const retries = nextRetries(doc, a);
     const entry = { status: "preparing" as const, at: a.now, by: "system" as const, note: `revision ${a.articleRevision}` };
     if (!doc) {
       try {
-        await this.col().insertOne({ _id, siteId: a.siteId, articleId: a.articleId, articleRevision: a.articleRevision, status: "preparing", runId: a.runId, crashes: 0, history: [entry], createdAt: a.now, updatedAt: a.now });
+        await this.col().insertOne({ _id, siteId: a.siteId, articleId: a.articleId, articleRevision: a.articleRevision, status: "preparing", runId: a.runId, crashes: 0, retries: 0, salted: a.salted ?? false, history: [entry], createdAt: a.now, updatedAt: a.now });
         return "claimed";
       } catch (e) {
         if (dup(e)) return "busy";
@@ -42,7 +43,7 @@ export class MongoSeoStateStore implements SeoStateStore {
     }
     const r = await this.col().updateOne(
       { _id, status: doc.status, updatedAt: doc.updatedAt },
-      { $set: { status: "preparing", articleRevision: a.articleRevision, runId: a.runId, crashes, updatedAt: a.now }, $unset: { failure: "" }, $push: { history: { $each: [entry], $slice: -HISTORY_KEEP } } },
+      { $set: { status: "preparing", articleRevision: a.articleRevision, runId: a.runId, crashes, retries, salted: a.salted ?? false, updatedAt: a.now }, $unset: { failure: "" }, $push: { history: { $each: [entry], $slice: -HISTORY_KEEP } } },
     );
     return r.matchedCount > 0 ? "claimed" : "busy";
   }
