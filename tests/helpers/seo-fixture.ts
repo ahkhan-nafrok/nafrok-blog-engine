@@ -19,5 +19,6 @@ export function memorySource(data = firstArticle()): SeoSource & { data: ReturnT
     getRevision: async (id, n) => (data.revision?.articleId === id && data.revision.revision === n ? data.revision : null),
     getPacket: async (topic, v) => (data.packet?.topicId === topic && data.packet.packetVersion === v ? data.packet : null),
     listDrafted: async () => (data.article?.status === "drafted" ? [{ articleId: data.article._id, currentRevision: data.article.currentRevision }] : []),
+    listDraftedPage: async (after) => (data.article?.status === "drafted" && (after === null || data.article._id > after) ? [{ articleId: data.article._id, currentRevision: data.article.currentRevision }] : []),
   };
 }
