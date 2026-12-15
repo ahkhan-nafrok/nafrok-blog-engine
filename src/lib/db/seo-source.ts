@@ -36,6 +36,15 @@ export class MongoSeoSource implements SeoSource {
     );
   }
 
+  async listDraftedPage(after: string | null, limit: number): Promise<Array<{ articleId: string; currentRevision: number }>> {
+    const rows = await this.col(UPSTREAM.articles)
+      .find({ siteId: this.siteId, status: "drafted", ...(after ? { _id: { $gt: after } } : {}) } as Filter<Document & { _id: string }>, { projection: { _id: 1, currentRevision: 1 } })
+      .sort({ _id: 1 })
+      .limit(limit)
+      .toArray();
+    return rows.map((r) => ({ articleId: r._id, currentRevision: Number(r.currentRevision) }));
+  }
+
   async listDrafted(limit: number): Promise<Array<{ articleId: string; currentRevision: number }>> {
     const rows = await this.col(UPSTREAM.articles)
       .find({ siteId: this.siteId, status: "drafted" } as Filter<Document & { _id: string }>, { projection: { _id: 1, currentRevision: 1 } })
