@@ -19,8 +19,8 @@ import { reserveSlug } from "./slugs";
  * - The database is the truth. Every step rebuilds its deps and reloads the article; only small plain JSON moves between steps.
  * - Every state change is conditional, so a repeated event or a late step changes nothing.
  * - One model call per step. A known problem (cap, rate limit, unusable output) is recorded as `failed`; checks that
- *   cannot be fixed end as `held`. Neither retries by itself: you press "Try again". An unknown error is rethrown so
- *   Inngest retries the step.
+ *   cannot be fixed end as `held` and wait for you. Temporary failures are retried later by the sweeper (see
+ *   `retryDue` in state.ts). An unknown error is rethrown so Inngest retries the step.
  * - The article, its brief and every Engine 1/2 record are only ever read.
  */
 export type SeoRunDeps = {
@@ -128,10 +128,12 @@ export async function runSeoPrepare(makeDeps: SeoDepsFactory, step: SeoStepApi, 
       // A broken or missing upstream record will not fix itself: record it once so the sweeper stops asking.
       if (g.reason === "contract_mismatch" || g.reason === "packet_missing" || g.reason === "revision_missing") {
         const art = ArticleView.safeParse(await deps.source.getArticle(req.articleId));
-        if (art.success) {
-          const runId = `seo-${req.articleId}-r${art.data.currentRevision}-${req.runKey ?? "load"}`;
-          const c = await deps.states.claim({ siteId, articleId: req.articleId, articleRevision: art.data.currentRevision, runId, mode: req.mode, now: deps.now() });
-          if (c === "claimed") await deps.states.finish({ siteId, articleId: req.articleId, runId, articleRevision: art.data.currentRevision, now: deps.now(), status: "failed", failure: { kind: g.reason, reason: short(g.detail) } });
+        // An unreadable article record has no revision of its own to quote, so the event's is used.
+        const broken = art.success ? art.data.currentRevision : req.expectedRevision;
+        if (broken) {
+          const runId = `seo-${req.articleId}-r${broken}-${req.runKey ?? "load"}`;
+          const c = await deps.states.claim({ siteId, articleId: req.articleId, articleRevision: broken, runId, mode: req.mode, now: deps.now() });
+          if (c === "claimed") await deps.states.finish({ siteId, articleId: req.articleId, runId, articleRevision: broken, now: deps.now(), status: "failed", failure: { kind: g.reason, reason: short(g.detail) } });
         }
       }
       return skip(g.reason);
@@ -155,19 +157,19 @@ export async function runSeoPrepare(makeDeps: SeoDepsFactory, step: SeoStepApi, 
       salt: req.salt ?? "",
     });
     const runId = `seo-${req.articleId}-r${revision}-${req.runKey ?? deps.newId().slice(0, 8)}`;
-    const claim = await deps.states.claim({ siteId, articleId: req.articleId, articleRevision: revision, runId, mode: req.mode, now: deps.now() });
+    const claim = await deps.states.claim({ siteId, articleId: req.articleId, articleRevision: revision, runId, mode: req.mode, now: deps.now(), salted: !!req.salt });
     if (claim === "busy") return skip("busy");
     if (claim === "skip") return skip("already_prepared");
+    const same = await deps.packets.findByHash(siteId, req.articleId, revision, hash);
+    if (same) {
+      await deps.states.finish({ siteId, articleId: req.articleId, runId, articleRevision: revision, now: deps.now(), status: "ready", packetId: same._id, note: "unchanged input, packet reused" });
+      return { go: false, outcome: { outcome: "ready", articleId: req.articleId, articleRevision: revision, packetId: same._id, reused: true } };
+    }
     const spend = await deps.budget.monthToDateUsd();
     if (spend >= deps.config.limits.monthlySubBudgetUsd) {
       const reason = `Engine 3's monthly budget of $${deps.config.limits.monthlySubBudgetUsd} is used up ($${spend.toFixed(3)}).`;
       await deps.states.finish({ siteId, articleId: req.articleId, runId, articleRevision: revision, now: deps.now(), status: "failed", failure: { kind: "budget", reason } });
       return { go: false, outcome: { outcome: "failed", kind: "budget", reason } };
-    }
-    const same = await deps.packets.findByHash(siteId, req.articleId, revision, hash);
-    if (same) {
-      await deps.states.finish({ siteId, articleId: req.articleId, runId, articleRevision: revision, now: deps.now(), status: "ready", packetId: same._id, note: "unchanged input, packet reused" });
-      return { go: false, outcome: { outcome: "ready", articleId: req.articleId, articleRevision: revision, packetId: same._id, reused: true } };
     }
     return { go: true, runId, revision, hash };
   });
@@ -203,7 +205,7 @@ export async function runSeoPrepare(makeDeps: SeoDepsFactory, step: SeoStepApi, 
         return { kind: "known", failureKind: g.reason, reason: short(g.detail) };
       }
       if (!(await deps.states.touch(siteId, req.articleId, gate.runId, deps.now()))) return { kind: "lost" };
-      if (await deps.settings.isPaused(siteId)) return { kind: "known", failureKind: "paused", reason: "Engine 3 was paused while this was running. Press Try again after resuming." };
+      if (await deps.settings.isPaused(siteId)) return { kind: "known", failureKind: "paused", reason: "Engine 3 was paused while this was running. It is picked up again after you resume." };
       const eff = effectiveInput(g.input, await overridesOf(deps, req.articleId));
       const analysis = analyseArticle(eff, deps.config, { now: deps.now() });
       try {
