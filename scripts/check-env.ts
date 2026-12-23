@@ -2,11 +2,14 @@
 import {
   authEnvSchema,
   azureEnvSchema,
+  cloudinaryEnvSchema,
   capSeedEnvSchema,
   coreEnvSchema,
   EnvError,
   inngestEnvSchema,
   mongoEnvSchema,
+  notifyEnvSchema,
+  publicApiEnvSchema,
   readEnv,
   serpEnvSchema,
 } from "../src/lib/env";
@@ -19,6 +22,9 @@ const groups = {
   inngest: inngestEnvSchema,
   serp: serpEnvSchema,
   capSeed: capSeedEnvSchema,
+  cloudinary: cloudinaryEnvSchema,
+  publicApi: publicApiEnvSchema,
+  notify: notifyEnvSchema,
 } as const;
 
 let failed = false;
@@ -29,7 +35,7 @@ for (const [name, schema] of Object.entries(groups)) {
   } catch (e) {
     if (e instanceof EnvError) {
       // auth is only needed by the dashboard (Vercel); without it login stays closed, scripts still work.
-      const optionalGroup = name === "inngest" || name === "serp" || name === "capSeed" || name === "auth";
+      const optionalGroup = name === "inngest" || name === "serp" || name === "capSeed" || name === "auth" || name === "cloudinary" || name === "publicApi" || name === "notify";
       console.log(`${optionalGroup ? "WARN" : "FAIL"}  ${name}`);
       for (const p of e.problems) console.log(`        - ${p}`);
       if (!optionalGroup) failed = true;
