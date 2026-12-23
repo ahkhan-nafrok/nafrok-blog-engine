@@ -20,7 +20,11 @@ export function findUnguarded(files: File[]): string[] {
     if (inAdmin && /^layout\.tsx?$/.test(base) && guards(f.text) < 1) problems.push(`${f.rel}: layout without requireAdmin()`);
     if (/^route\.tsx?$/.test(base)) {
       const publicRoute = f.rel === "api/health/route.ts" || f.rel === "api/inngest/route.ts";
-      if (!publicRoute && guards(f.text) < 1) problems.push(`${f.rel}: route handler without requireAdmin()`);
+      // Engine 4's read-only API for nafrok.com: guarded by a bearer token instead of the admin session.
+      if (f.rel.startsWith("api/public/")) {
+        if ((f.text.match(/\brequirePublicToken\(/g) ?? []).length < 1) problems.push(`${f.rel}: public route without requirePublicToken()`);
+        if (guards(f.text) > 0) problems.push(`${f.rel}: public route must not use the admin session`);
+      } else if (!publicRoute && guards(f.text) < 1) problems.push(`${f.rel}: route handler without requireAdmin()`);
     }
     if (/^actions\.tsx?$/.test(base) && !f.rel.startsWith("login/")) {
       const exported = (f.text.match(/^export\s+async\s+function\s/gm) ?? []).length;
@@ -52,6 +56,13 @@ describe("admin guard", () => {
         { rel: "(admin)/topics/actions.ts", text: "export async function a() { await requireAdmin(); }\nexport async function b() {}" },
       ]),
     ).toHaveLength(1);
+  });
+
+  it("public API routes need the token guard, and nothing else", () => {
+    expect(findUnguarded([{ rel: "api/public/posts/route.ts", text: "export async function GET() {}" }])).toHaveLength(1);
+    expect(findUnguarded([{ rel: "api/public/posts/route.ts", text: "const d = requirePublicToken(r);" }])).toEqual([]);
+    expect(findUnguarded([{ rel: "api/public/posts/route.ts", text: "requirePublicToken(r); await requireAdmin();" }])).toHaveLength(1);
+    expect(findUnguarded([{ rel: "api/publish/images/route.ts", text: "export async function POST() {}" }])).toHaveLength(1);
   });
 
   it("the check accepts guarded files and the two public routes and the login action", () => {
