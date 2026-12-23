@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "description": "Engine 4 (review, approval and publishing) limits. No model is used, so nothing here costs money.",
+  "enabled": true,
+  "images": {
+    "maxBytes": 4194304,
+    "minWidth": 1200,
+    "minHeight": 630,
+    "maxSide": 8000,
+    "types": ["image/jpeg", "image/png", "image/webp"],
+    "folder": "blog",
+    "altMaxChars": 125
+  },
+  "schedule": { "minLeadMinutes": 2, "maxLeadDays": 180 },
+  "publish": { "leaseMinutes": 10, "maxCrashes": 2, "sweepBatch": 5 },
+  "linkCheck": { "timeoutMs": 6000, "maxRedirects": 3, "maxLinks": 12 },
+  "api": { "listDefault": 20, "listMax": 100, "rssItems": 20 },
+  "history": { "keep": 40 }
+}
