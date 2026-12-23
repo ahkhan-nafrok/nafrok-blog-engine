@@ -11,9 +11,9 @@ export const NAV: readonly NavItem[] = [
   { href: "/briefs", label: "Briefs", engine: "Engine 1" },
   { href: "/articles", label: "Articles", engine: "Engine 2" },
   { href: "/seo", label: "SEO", engine: "Engine 3" },
+  { href: "/publish", label: "Publish", engine: "Engine 4" },
 ];
 
 export const SOON: readonly { label: string; engine: string }[] = [
-  { label: "Audits", engine: "Engine 4" },
   { label: "Monitoring", engine: "Engine 4" },
 ];
