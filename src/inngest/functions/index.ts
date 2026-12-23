@@ -3,6 +3,9 @@ import { topicBrief } from "./topic-brief";
 import { articleWrite } from "./article-write";
 import { seoPrepare } from "./seo-prepare";
 import { seoSweep } from "./seo-sweep";
+import { publishRun } from "./publish-run";
+import { publishSweep } from "./publish-sweep";
+import { publishNotify } from "./publish-notify";
 
 /** Register every function here. After adding one, re-sync the app in Inngest Cloud. */
-export const functions = [weeklyResearch, topicBrief, articleWrite, seoPrepare, seoSweep];
+export const functions = [weeklyResearch, topicBrief, articleWrite, seoPrepare, seoSweep, publishRun, publishSweep, publishNotify];
