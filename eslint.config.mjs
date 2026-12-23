@@ -59,6 +59,10 @@ export default defineConfig([
                 "@/engines/seo/*",
                 "@/engines/audit",
                 "@/engines/audit/*",
+                "@/engines/publish",
+                "@/engines/publish/*",
+                "@/schemas/publish",
+                "@/schemas/publish/*",
                 "@/schemas/writer",
                 "@/schemas/writer/*",
                 "@/lib/db/articles.repo",
@@ -128,6 +132,13 @@ export default defineConfig([
                 "../seo/*",
                 "../audit",
                 "../audit/*",
+                "@/engines/publish",
+                "@/engines/publish/*",
+                "../publish",
+                "../publish/*",
+                "../../publish/*",
+                "@/schemas/publish",
+                "@/schemas/publish/*",
               ],
               message: "Engines communicate only through saved records (Topic Packet), never by importing each other.",
             },
@@ -171,6 +182,10 @@ export default defineConfig([
                 "@/engines/writer/*",
                 "@/engines/audit",
                 "@/engines/audit/*",
+                "@/engines/publish",
+                "@/engines/publish/*",
+                "@/schemas/publish",
+                "@/schemas/publish/*",
                 "@/schemas/writer",
                 "@/schemas/writer/*",
                 "@/schemas/topic-packet",
@@ -186,6 +201,56 @@ export default defineConfig([
             },
             { group: ["@/lib/db/*"], message: "Use the ports in src/engines/seo/ports.ts.", allowTypeImports: true },
             { group: [...vendorSdks], message: "Use src/lib/ai.", allowTypeImports: true },
+            { group: ["mongodb"], message: "Use src/lib/db.", allowTypeImports: true },
+            {
+              group: ["next", "next/*", "inngest", "inngest/*", "@/app/*", "@/inngest/*"],
+              message: "Keep engines framework-free.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // Boundary 6: Engine 4 (publishing) imports nothing from Engines 1, 2 or 3: no engine code, schemas, config, wiring or
+  // repositories. It states what it reads in src/engines/publish/contract.ts and reaches data through ports.
+  // Listed last because in flat config the last matching block replaces the rule's options.
+  // The reverse direction (Engines 1 to 3 never import Engine 4) is enforced above and by tests/unit/pub-boundary.test.ts.
+  {
+    files: ["src/engines/publish/**/*.ts", "src/schemas/publish/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/engines/research",
+                "@/engines/research/*",
+                "@/engines/writer",
+                "@/engines/writer/*",
+                "@/engines/seo",
+                "@/engines/seo/*",
+                "@/engines/audit",
+                "@/engines/audit/*",
+                "@/schemas/writer",
+                "@/schemas/writer/*",
+                "@/schemas/seo",
+                "@/schemas/seo/*",
+                "@/schemas/topic-packet",
+                "@/schemas/topic",
+                "**/research/**",
+                "**/writer/**",
+                "**/seo/**",
+              ],
+              message: "Engine 4 reads saved records through its own contract; it never imports Engine 1, 2 or 3.",
+            },
+            {
+              group: ["@/lib/config/engine-1", "@/lib/config/engine-2", "@/lib/config/engine-3", "@/lib/brief-deps", "@/lib/research-deps", "@/lib/writer-deps", "@/lib/writer-model", "@/lib/seo-deps", "@/lib/seo-model", "@/lib/ai/factory"],
+              message: "Engine 4 has its own config and wiring.",
+            },
+            { group: ["@/lib/db/*"], message: "Use the ports in src/engines/publish/ports.ts.", allowTypeImports: true },
+            { group: [...vendorSdks], message: "Engine 4 uses no model.", allowTypeImports: true },
             { group: ["mongodb"], message: "Use src/lib/db.", allowTypeImports: true },
             {
               group: ["next", "next/*", "inngest", "inngest/*", "@/app/*", "@/inngest/*"],
