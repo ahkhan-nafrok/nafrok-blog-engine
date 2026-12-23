@@ -69,6 +69,25 @@ export const authEnvSchema = z.object({
   AUTH_SECRET: z.string().min(32),
 });
 
+/** Engine 4: image hosting. The secret never leaves the server. */
+export const cloudinaryEnvSchema = z.object({
+  CLOUDINARY_CLOUD_NAME: z.string().regex(/^[A-Za-z0-9_-]{2,60}$/, "the cloud name shown in the Cloudinary dashboard"),
+  CLOUDINARY_API_KEY: z.string().regex(/^\d{8,20}$/, "digits only"),
+  CLOUDINARY_API_SECRET: z.string().min(16),
+});
+
+/** Engine 4: the token nafrok.com sends to read published posts. Without it every public route answers 503 (fail closed). */
+export const publicApiEnvSchema = z.object({ PUBLIC_READ_TOKEN: z.string().min(32, "at least 32 random characters") });
+
+/** Engine 4: optional "tell the world" hooks. Each pair is all-or-nothing. */
+export const notifyEnvSchema = z
+  .object({
+    SITE_REVALIDATE_URL: optionalString.pipe(z.url({ protocol: /^https$/ }).optional()),
+    REVALIDATE_SECRET: optionalString.pipe(z.string().min(16).optional()),
+    INDEXNOW_KEY: optionalString.pipe(z.string().regex(/^[A-Za-z0-9-]{8,128}$/, "8 to 128 letters, digits or dashes").optional()),
+  })
+  .refine((e) => !!e.SITE_REVALIDATE_URL === !!e.REVALIDATE_SECRET, "SITE_REVALIDATE_URL and REVALIDATE_SECRET must be set together");
+
 export type EnvSource = Record<string, string | undefined>;
 
 export class EnvError extends Error {
