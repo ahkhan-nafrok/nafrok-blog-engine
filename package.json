@@ -46,7 +46,13 @@
     "seo:preview": "tsx --env-file=.env.local scripts/seo-preview.mts",
     "seo:prepare": "tsx --env-file=.env.local scripts/seo-prepare.mts",
     "seo:pause": "tsx --env-file=.env.local scripts/seo-pause.mts pause",
-    "seo:resume": "tsx --env-file=.env.local scripts/seo-pause.mts resume"
+    "seo:resume": "tsx --env-file=.env.local scripts/seo-pause.mts resume",
+    "pub:config": "tsx scripts/pub-config-check.mts",
+    "pub:db-init": "tsx --env-file=.env.local scripts/pub-db-init.mts",
+    "pub:pause": "tsx --env-file=.env.local scripts/pub-pause.mts pause",
+    "pub:resume": "tsx --env-file=.env.local scripts/pub-pause.mts resume",
+    "pub:cloudinary-check": "tsx --env-file=.env.local scripts/pub-cloudinary-check.mts",
+    "pub:preview": "tsx --env-file=.env.local scripts/pub-preview.mts"
   },
   "dependencies": {
     "cheerio": "1.2.0",
