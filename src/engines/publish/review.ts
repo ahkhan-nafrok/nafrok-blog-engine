@@ -23,7 +23,7 @@ export async function reviewArticle(deps: PublishDeps, articleId: string, opts: 
 
 export type ApproveResult =
   | { ok: true; contentHash: string }
-  | { ok: false; reason: "gate" | "ack_required" | "reason_required" | "busy" | "stale"; detail: string };
+  | { ok: false; reason: "gate" | "ack_required" | "busy" | "stale"; detail: string };
 
 /** Records your approval of exactly what the review showed (blueprint section 6). */
 export async function approveArticle(deps: PublishDeps, a: { articleId: string; by: string; bylineConfirmed: boolean; acknowledgements: Acknowledgement[] }): Promise<ApproveResult> {
@@ -38,9 +38,8 @@ export async function approveArticle(deps: PublishDeps, a: { articleId: string; 
   if (pub.status === "publishing") return { ok: false, reason: "busy", detail: "A publish run holds this article right now." };
   const given = new Map(a.acknowledgements.map((x) => [x.id, x.reason.trim()]));
   const missing = gate.needsAck.filter((id) => !given.has(id));
-  if (missing.length) return { ok: false, reason: "ack_required", detail: `Acknowledge with a reason: ${missing.join(", ")}.` };
+  if (missing.length) return { ok: false, reason: "ack_required", detail: `Tick the warning box for: ${missing.join(", ")}.` };
   const acknowledged = gate.needsAck.map((id) => ({ id, reason: given.get(id)! }));
-  if (acknowledged.some((x) => x.reason.length < 5)) return { ok: false, reason: "reason_required", detail: "Each acknowledgement needs a reason of at least 5 characters." };
   if (!input) return { ok: false, reason: "gate", detail: "The article could not be read." };
   const ok = await deps.states.approve({
     siteId,

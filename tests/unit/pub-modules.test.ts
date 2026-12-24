@@ -92,7 +92,7 @@ describe("images", () => {
   it("judges the size Cloudinary reports", () => {
     const l = cfg.limits.images;
     expect(uploadedImageProblems({ width: 1600, height: 900, bytes: 1000, format: "jpg" }, l)).toEqual([]);
-    expect(uploadedImageProblems({ width: 1000, height: 900, bytes: 1000, format: "jpg" }, l)[0]).toMatch(/at least 1200/);
+    expect(uploadedImageProblems({ width: 500, height: 900, bytes: 1000, format: "jpg" }, l)[0]).toMatch(/at least 600/);
     expect(uploadedImageProblems({ width: 9000, height: 2000, bytes: 1000, format: "jpg" }, l)[0]).toMatch(/at most 8000/);
   });
   it("builds every address from the stored id and version", () => {

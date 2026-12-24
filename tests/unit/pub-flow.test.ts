@@ -49,11 +49,11 @@ describe("review and approval", () => {
     expect(await approve(h, { bylineConfirmed: false })).toMatchObject({ ok: false, reason: "gate" });
   });
 
-  it("requires a typed reason for each warning", async () => {
+  it("each warning must be ticked; a note is optional", async () => {
     const h = await makePubHarness();
     await h.attachImage();
     expect(await approve(h, { acknowledgements: [] })).toMatchObject({ ok: false, reason: "ack_required" });
-    expect(await approve(h, { acknowledgements: [{ id: "A1", reason: "ok" }, { id: "A2", reason: "ok" }] })).toMatchObject({ ok: false, reason: "reason_required" });
+    expect(await approve(h, { acknowledgements: [{ id: "A1", reason: "ok" }, { id: "A2", reason: "ok" }] })).toMatchObject({ ok: true });
   });
 
   it("a dead internal link is a warning that must be acknowledged, not a silent pass", async () => {
@@ -70,7 +70,7 @@ describe("review and approval", () => {
 
   it("a too-small image is refused by the gate", async () => {
     const h = await makePubHarness();
-    await h.attachImage({ width: 800, height: 400 });
+    await h.attachImage({ width: 400, height: 200 });
     expect(await approve(h)).toMatchObject({ ok: false, reason: "gate" });
   });
 

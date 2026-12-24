@@ -7,7 +7,7 @@ const articleId = z.string().regex(/^art_[0-9a-f-]{36}$/);
 export const PubStatus = z.enum(["draft", "approved", "scheduled", "publishing", "held"]);
 export type PubStatus = z.infer<typeof PubStatus>;
 
-export const Acknowledgement = z.object({ id: z.string(), reason: z.string().min(5).max(300) });
+export const Acknowledgement = z.object({ id: z.string(), reason: z.string().max(300) });
 export type Acknowledgement = z.infer<typeof Acknowledgement>;
 
 export const Approval = z.object({

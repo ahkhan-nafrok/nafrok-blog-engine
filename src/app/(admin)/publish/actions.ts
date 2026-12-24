@@ -43,13 +43,13 @@ export async function saveAltAction(formData: FormData): Promise<void> {
   return back(articleId, ok ? "alt_saved" : "alt_busy");
 }
 
-/** Records your approval of exactly what the review shows. Each accepted warning needs a typed reason. */
+/** Records your approval of exactly what the review shows. Ticking a warning accepts it; a note is optional. */
 export async function approveAction(formData: FormData): Promise<void> {
   const session = await requireAdmin();
   const articleId = idOf(formData);
   const acknowledgements = ["A1", "A2", "A3", "A4"].flatMap((id) => (formData.get(`ack_${id}`) === "1" ? [{ id, reason: text(formData.get(`reason_${id}`)) }] : []));
   const r = await approveArticle(await makePublishDeps(), { articleId, by: session.email, bylineConfirmed: formData.get("byline") === "1", acknowledgements });
-  const code = r.ok ? "pub_approved" : ({ gate: "pub_not_approved_gate", ack_required: "pub_ack_required", reason_required: "pub_reason_required", busy: "pub_busy", stale: "pub_stale" } as const)[r.reason];
+  const code = r.ok ? "pub_approved" : ({ gate: "pub_not_approved_gate", ack_required: "pub_ack_required", busy: "pub_busy", stale: "pub_stale" } as const)[r.reason];
   return back(articleId, code);
 }
 

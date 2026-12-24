@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { processUpload, type UploadCode } from "@/engines/publish/upload";
 import { requireAdmin } from "@/lib/auth/session";
+import { sameOrigin } from "@/lib/same-origin";
 import { CloudinaryClient } from "@/lib/cloudinary";
 import { cloudinaryEnvSchema, EnvError, readEnv } from "@/lib/env";
 import { makePublishDeps } from "@/lib/publish-deps";
@@ -12,25 +13,13 @@ export const maxDuration = 60;
 const ARTICLE_ID = /^art_[0-9a-f-]{36}$/;
 const CODE: Record<UploadCode, string> = { not_drafted: "img_not_drafted", empty: "img_empty", too_big: "img_too_big", bad_type: "img_bad_type", too_small: "img_too_small", bad_dims: "img_bad_dims", busy: "img_busy", host_error: "img_host_error" };
 
-/** The page a browser form posts to. Same-site only: the Origin header must name this host. */
-function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  try {
-    return !!host && new URL(origin).host === host;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Admin-only picture upload. A route handler, not a server action, so the cap can be checked BEFORE the body is read
  * (Vercel accepts about 4.5 MB per request). Answers with a redirect back to the article's Publish screen.
  */
 export async function POST(request: Request) {
   const session = await requireAdmin();
-  if (!sameOrigin(request)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (!sameOrigin(request)) return NextResponse.json({ error: "forbidden", hint: "The request came from a different address than this page. Open the admin on one address (no mix of www / localhost / 127.0.0.1) and try again." }, { status: 403 });
   const back = (articleId: string, code: string) => NextResponse.redirect(new URL(articleId ? `/publish/${articleId}?r=${code}` : `/publish?r=${code}`, request.url), 303);
 
   const deps = await makePublishDeps();

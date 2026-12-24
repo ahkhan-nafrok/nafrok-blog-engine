@@ -121,7 +121,7 @@ export default async function PublishArticlePage({ params, searchParams }: { par
             <form action="/api/publish/images" method="post" encType="multipart/form-data" className="space-y-2">
               <input type="hidden" name="articleId" value={articleId} />
               <label className="block text-sm font-medium text-neutral-800" htmlFor="file">
-                {pub?.imageId ? "Replace the image" : "Upload an image"} <span className="font-normal text-neutral-500">(JPEG, PNG or WebP, up to 4 MB, at least 1200 × 630 px, 16:9 works best)</span>
+                {pub?.imageId ? "Replace the image" : "Upload an image"} <span className="font-normal text-neutral-500">(JPEG, PNG or WebP, up to 4 MB, at least 600 × 315 px, 16:9 works best)</span>
               </label>
               <input id="file" name="file" type="file" accept="image/jpeg,image/png,image/webp" required className="block w-full text-sm" />
               <button className={buttonClass.secondary}>Upload</button>
@@ -250,7 +250,7 @@ export default async function PublishArticlePage({ params, searchParams }: { par
                       I accept this warning ({k.id}): {k.message}
                     </span>
                   </label>
-                  <input name={`reason_${k.id}`} placeholder="Why this is acceptable (at least 5 characters)" maxLength={300} className="mt-2 block w-full rounded-md border border-neutral-300 px-2 py-1.5 text-sm" />
+                  <input name={`reason_${k.id}`} placeholder="Note (optional)" maxLength={300} className="mt-2 block w-full rounded-md border border-neutral-300 px-2 py-1.5 text-sm" />
                 </div>
               ))}
             <label className="flex items-start gap-2">

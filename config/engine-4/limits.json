@@ -4,8 +4,8 @@
   "enabled": true,
   "images": {
     "maxBytes": 4194304,
-    "minWidth": 1200,
-    "minHeight": 630,
+    "minWidth": 600,
+    "minHeight": 315,
     "maxSide": 8000,
     "types": ["image/jpeg", "image/png", "image/webp"],
     "folder": "blog",
