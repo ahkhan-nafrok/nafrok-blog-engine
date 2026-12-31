@@ -14,11 +14,20 @@ export async function POST(request: NextRequest) {
   const config = googleConfig();
   if (!integrationEnabled() || !config) return new NextResponse(null, { status: 404 });
   const origin = new URL(config.redirect).origin;
-  if (request.headers.get("origin") !== origin || request.nextUrl.origin !== origin)
+  if (request.nextUrl.origin !== origin)
     return new NextResponse(
       "Open the admin dashboard on the production domain configured in GSC_REDIRECT_URI.",
       { status: 403 },
     );
+  // The dashboard's no-referrer policy can serialize a form POST's Origin as
+  // "null". Only accept that case with browser-confirmed same-origin metadata.
+  const source = request.headers.get("origin");
+  const site = request.headers.get("sec-fetch-site");
+  const privateForm = source === "null" && site === "same-origin";
+  if ((site !== null && site !== "same-origin") || (source !== origin && !privateForm))
+    return new NextResponse("Start the Google connection from the signed-in dashboard.", {
+      status: 403,
+    });
   const result = begin(config, admin.email + ":" + admin.iat);
   const response = NextResponse.redirect(result.url, { status: 303, headers });
   response.cookies.set(name, result.cookie, { ...options, maxAge: 600 });

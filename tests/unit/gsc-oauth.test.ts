@@ -48,6 +48,14 @@ it("rejects preview, cross-origin initiation, cancelled consent and invalid call
   expect((await start("https://engine.example")).status).toBe(404);
   vi.stubEnv("VERCEL_ENV", "production");
   expect((await start("https://other.example")).status).toBe(403);
+  const form = (origin: string, site: string, url = config.redirect) =>
+    POST(new NextRequest(url, { method: "POST", headers: { origin, "sec-fetch-site": site } }));
+  expect((await form("null", "same-origin")).status).toBe(303);
+  expect((await start("null")).status).toBe(403);
+  expect((await form("null", "cross-site")).status).toBe(403);
+  expect((await form("null", "same-site")).status).toBe(403);
+  expect((await form("https://other.example", "same-origin")).status).toBe(403);
+  expect((await form("null", "same-origin", "https://other.example/api/gsc/callback")).status).toBe(403);
   const first = await start("https://engine.example");
   const state = new URL(first.headers.get("location")!).searchParams.get("state");
   const cookie = first.cookies.get("__Host-gsc-challenge")!;
