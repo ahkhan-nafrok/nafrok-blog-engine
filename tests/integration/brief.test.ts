@@ -1,34 +1,28 @@
 /**
  * Integration test for MongoBriefStore, against a TEST database only.
  *   npm run test:db
- * Safety: skipped unless MONGODB_DB contains "test". Uses a throwaway siteId and deletes everything it wrote.
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MongoBriefStore } from "@/lib/db/brief.repo";
-import { closeClient, getDb } from "@/lib/db/client";
+import { closeClient, getDb } from "../helpers/integration-db";
 import { collectionsFor, type Collections } from "@/lib/db/collections";
 import { ensureIndexes } from "@/lib/db/indexes";
 import type { TopicPacket } from "@/schemas";
 import { makeTopic } from "../helpers/memory-brief-store";
 
-const enabled = Boolean(process.env.MONGODB_URI && process.env.MONGODB_DB && /test/i.test(process.env.MONGODB_DB));
 const siteId = `itest-${randomUUID().slice(0, 8)}`;
 const T0 = new Date("2026-11-16T10:00:00Z");
 let cols: Collections;
 let store: MongoBriefStore;
 
 beforeAll(async () => {
-  if (!enabled) return;
   const db = await getDb();
   await ensureIndexes(db);
   cols = collectionsFor(db);
   store = new MongoBriefStore(cols, siteId);
 });
-afterAll(async () => {
-  if (enabled) await Promise.all([cols.topics.deleteMany({ siteId }), cols.topicPackets.deleteMany({ siteId })]);
-  await closeClient();
-});
+afterAll(closeClient);
 
 const packet = (topicId: string, v: number): TopicPacket =>
   ({
@@ -40,10 +34,14 @@ const packet = (topicId: string, v: number): TopicPacket =>
     registryVerdict: { verdict: "OK", ruleId: "NONE", matchedTopicIds: [], similarity: null },
   }) as TopicPacket;
 
-describe.skipIf(!enabled)("MongoBriefStore (test database)", () => {
+describe("MongoBriefStore (test database)", () => {
   it("moves approved -> brief_ready once, and never from any other status", async () => {
     const id = "top_aaaaaaaa-0000-0000-0000-000000000001";
     await cols.topics.insertOne(makeTopic({ _id: id, siteId, normKey: `${siteId}-a`, status: "approved" }));
+    const stale = (await store.getTopic(id))!.updatedAt.getTime() - 1;
+    expect(await store.markBriefReady({ topicId: id, expectedUpdatedAt: stale, packetVersion: 2, at: T0, note: "late" })).toBe("stale");
+    await store.recordBriefState(id, { outcome: "technical_failure", at: T0, reasons: [] }, stale);
+    expect((await store.getTopic(id))?.brief).toBeUndefined();
     expect(await store.markBriefReady({ topicId: id, packetVersion: 1, at: T0, note: "n" })).toBe("applied");
     expect(await store.markBriefReady({ topicId: id, packetVersion: 1, at: T0, note: "n" })).toBe("stale");
     const t = await store.getTopic(id);

@@ -23,7 +23,7 @@ export async function startBriefAction(formData: FormData): Promise<void> {
   const topic = await new MongoBriefStore(cols, siteId).getTopic(topicId);
   if (!topic) redirect("/briefs?r=not_found");
   if (topic.status !== "approved") redirect("/briefs?r=brief_not_allowed");
-  const code = await sendTopicApproved(topicId, new Date()).then(
+  const code = await sendTopicApproved(topicId, new Date(), topic.updatedAt).then(
     () => "brief_sent",
     () => "brief_not_sent",
   );
@@ -40,6 +40,7 @@ export async function packetDecisionAction(formData: FormData): Promise<void> {
   const { siteId, cols } = await adminContext();
   const out: PacketOutcome = await applyPacketDecision(new MongoApprovalStore(cols.topics, cols.researchRuns, siteId), {
     topicId,
+    packetVersion: Number(formData.get("packetVersion")),
     decision,
     note: formData.get("note"),
     now: new Date(),

@@ -1,41 +1,29 @@
 /**
  * Integration test for the M7 stores, against a TEST database only.
  *   npm run test:db
- * Safety: skipped unless MONGODB_DB contains "test". Uses a throwaway siteId and deletes everything it wrote.
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyDecision } from "@/engines/research/approval/decide";
-import { closeClient, getDb } from "@/lib/db/client";
+import { closeClient, getDb } from "../helpers/integration-db";
 import { collectionsFor, type Collections } from "@/lib/db/collections";
 import { MongoApprovalStore } from "@/lib/db/approval.repo";
 import { MongoLoginAttemptStore } from "@/lib/db/auth.repo";
 import { ensureIndexes } from "@/lib/db/indexes";
 import type { ResearchRunDoc, TopicDoc } from "@/schemas";
 
-const enabled = Boolean(process.env.MONGODB_URI && process.env.MONGODB_DB && /test/i.test(process.env.MONGODB_DB));
 const siteId = `itest-${randomUUID().slice(0, 8)}`;
 let cols: Collections;
 
 const T0 = new Date("2026-11-13T10:00:00Z");
 
 beforeAll(async () => {
-  if (!enabled) return;
   const db = await getDb();
   await ensureIndexes(db);
   cols = collectionsFor(db);
 });
 
-afterAll(async () => {
-  if (enabled) {
-    await Promise.all([
-      cols.topics.deleteMany({ siteId }),
-      cols.researchRuns.deleteMany({ siteId }),
-      cols.authAttempts.deleteMany({ siteId }),
-    ]);
-  }
-  await closeClient();
-});
+afterAll(closeClient);
 
 const run = (id: string, runKey: string): ResearchRunDoc => ({
   _id: id, siteId, runKey, trigger: "manual", status: "completed", startedAt: T0, configVersions: {}, counts: {},
@@ -49,7 +37,7 @@ const topic = (id: string, over: Partial<TopicDoc>): TopicDoc => ({
   researchRunId: `${siteId}-run`, createdAt: T0, updatedAt: T0, ...over,
 });
 
-describe.skipIf(!enabled)("MongoApprovalStore", () => {
+describe("MongoApprovalStore", () => {
   it("applies a decision once; the second identical decision is refused; history gets one admin entry", async () => {
     await cols.topics.insertOne(topic(`${siteId}-a`, {}));
     const store = new MongoApprovalStore(cols.topics, cols.researchRuns, siteId);
@@ -61,6 +49,12 @@ describe.skipIf(!enabled)("MongoApprovalStore", () => {
     expect(doc?.status).toBe("approved");
     expect(doc?.statusHistory).toEqual([{ from: "shortlisted", to: "approved", at: T0, by: "admin", note: "good" }]);
     expect(doc?.updatedAt).toEqual(T0);
+    const later = new Date(T0.getTime() + 90_000);
+    expect(await store.pendingBriefs(T0)).toEqual([]);
+    await store.markDelivered(doc!._id, later);
+    expect(await store.pendingBriefs(later)).toEqual([{ topicId: doc!._id, at: T0.getTime() }]);
+    await store.markDelivered(doc!._id, T0);
+    expect(await store.pendingBriefs(later)).toEqual([]);
   });
 
   it("two simultaneous decisions on the same topic: exactly one wins, the other is stale or refused", async () => {
@@ -99,7 +93,7 @@ describe.skipIf(!enabled)("MongoApprovalStore", () => {
   });
 });
 
-describe.skipIf(!enabled)("MongoLoginAttemptStore", () => {
+describe("MongoLoginAttemptStore", () => {
   it("counts only failures inside the window, per client, and clears them", async () => {
     const store = new MongoLoginAttemptStore(cols.authAttempts, siteId);
     await store.recordFailure("c1", new Date("2026-11-13T09:00:00Z"));

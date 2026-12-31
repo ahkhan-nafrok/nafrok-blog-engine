@@ -31,16 +31,32 @@ export class MongoApprovalStore implements ApprovalStore {
 
   async transition(args: {
     topicId: string;
+    packetVersion?: number;
     from: TopicStatus;
     to: TopicStatus;
     change: StatusChange;
     at: Date;
   }): Promise<"applied" | "stale"> {
     const res = await this.topics.updateOne(
-      { _id: args.topicId, siteId: this.siteId, status: args.from },
-      { $set: { status: args.to, updatedAt: args.at }, $push: { statusHistory: args.change } },
+      { _id: args.topicId, siteId: this.siteId, status: args.from,
+        ...(args.from === "brief_ready" ? { "brief.outcome": "ready", "brief.packetVersion": args.packetVersion ?? -1 } : {}),
+      },
+      { $set: { status: args.to, updatedAt: args.at, ...(args.from === "shortlisted" && args.to === "approved" ? { pendingBriefAt: args.at } : {}) }, $push: { statusHistory: args.change } },
     );
     return res.matchedCount === 1 ? "applied" : "stale";
+  }
+
+  /** Only new approvals awaiting delivery. Failed briefs and human send-backs wait for manual action. */
+  async pendingBriefs(now: Date) {
+    const rows = await this.topics.find({
+      siteId: this.siteId, status: "approved", pendingBriefAt: { $lte: new Date(now.getTime() - 60_000) },
+      $expr: { $eq: ["$pendingBriefAt", "$updatedAt"] },
+    }, { projection: { _id: 1, pendingBriefAt: 1 } }).sort({ updatedAt: 1 }).limit(5).toArray();
+    return rows.map(row => ({ topicId: row._id, at: row.pendingBriefAt!.getTime() }));
+  }
+
+  async markDelivered(topicId: string, at: Date) {
+    await this.topics.updateOne({ _id: topicId, siteId: this.siteId, pendingBriefAt: at }, { $unset: { pendingBriefAt: "" } });
   }
 
   /** Read side of the topics page. Small by design (the shortlist is at most a few dozen rows). */

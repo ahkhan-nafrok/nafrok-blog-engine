@@ -31,6 +31,17 @@ export const mongoEnvSchema = z.object({
     .string()
     .regex(/^mongodb(\+srv)?:\/\//, "must start with mongodb:// or mongodb+srv://"),
   MONGODB_DB: requiredString(),
+  NODE_ENV: z.string().optional(),
+  VERCEL_ENV: z.string().optional(),
+}).superRefine((env, ctx) => {
+  // Preview builds also use NODE_ENV=production. Never infer safety from a "test" substring.
+  const production = env.VERCEL_ENV ? env.VERCEL_ENV === "production" : env.NODE_ENV === "production";
+  if (!production && !(env.VERCEL_ENV === "preview" ? /_preview$/i : /_dev$/i).test(env.MONGODB_DB)) {
+    ctx.addIssue({ code: "custom", path: ["MONGODB_DB"], message: "Use a separate _dev database locally and a _preview database in Vercel Preview." });
+  }
+  if (production && /_(dev|preview)$/i.test(env.MONGODB_DB)) {
+    ctx.addIssue({ code: "custom", path: ["MONGODB_DB"], message: "A production deployment cannot use a development or preview database." });
+  }
 });
 
 export const inngestEnvSchema = z.object({

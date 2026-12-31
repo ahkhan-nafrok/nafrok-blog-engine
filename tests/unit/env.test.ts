@@ -29,6 +29,18 @@ describe("readEnv", () => {
     expect(env.MODEL_LIGHT).toBe("gpt-6-luna");
   });
 
+  it("separates local scripts and Vercel previews from the existing live database", () => {
+    const live = { MONGODB_URI: "mongodb://localhost", MONGODB_DB: "nafrok_engine_test" };
+    const dev = { ...live, MONGODB_DB: "nafrok_engine_dev" };
+    expect(mongoEnvSchema.safeParse(live).success).toBe(false);
+    expect(mongoEnvSchema.safeParse(dev).success).toBe(true);
+    expect(mongoEnvSchema.safeParse({ ...live, NODE_ENV: "production", VERCEL_ENV: "preview" }).success).toBe(false);
+    expect(mongoEnvSchema.safeParse({ ...dev, VERCEL_ENV: "preview" }).success).toBe(false);
+    expect(mongoEnvSchema.safeParse({ ...dev, MONGODB_DB: "nafrok_engine_preview", VERCEL_ENV: "preview" }).success).toBe(true);
+    expect(mongoEnvSchema.safeParse({ ...live, VERCEL_ENV: "production" }).success).toBe(true);
+    expect(mongoEnvSchema.safeParse({ ...dev, VERCEL_ENV: "production" }).success).toBe(false);
+  });
+
   it("rejects a non-mongodb URI", () => {
     expect(() => readEnv(mongoEnvSchema, { MONGODB_URI: "http://nope", MONGODB_DB: "x" })).toThrow(
       EnvError,

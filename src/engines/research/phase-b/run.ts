@@ -67,6 +67,7 @@ const state = (outcome: BriefState["outcome"], at: Date, reasons: string[], extr
  */
 export async function runPhaseB(makeDeps: BriefDepsFactory, steps: StepApi, params: BriefParams): Promise<BriefResult> {
   const { topicId } = params;
+  const changed = (updatedAt: Date) => params.expectedUpdatedAt !== undefined && updatedAt.getTime() !== params.expectedUpdatedAt;
   const budgetId = `brief-${topicId}`;
 
   const start = await steps.run("start", async () => {
@@ -74,8 +75,8 @@ export async function runPhaseB(makeDeps: BriefDepsFactory, steps: StepApi, para
     if (await d.isPaused()) return { ok: false as const, reason: "paused" as const };
     const topic = await d.store.getTopic(topicId);
     if (!topic) return { ok: false as const, reason: "not_found" as const };
-    if (topic.status !== "approved") return { ok: false as const, reason: "not_approved" as const, status: topic.status };
-    return { ok: true as const, keyword: topic.displayKeyword };
+    if (topic.status !== "approved" || changed(topic.updatedAt)) return { ok: false as const, reason: "not_approved" as const, status: topic.status };
+    return { ok: true as const, keyword: topic.displayKeyword, approvedAt: topic.updatedAt.getTime() };
   });
   if (!start.ok) return { outcome: "skipped", reason: start.reason, ...("status" in start ? { status: start.status } : {}) };
 
@@ -86,7 +87,7 @@ export async function runPhaseB(makeDeps: BriefDepsFactory, steps: StepApi, para
     try {
       const { response } = await d.serp.search({ runId: budgetId, tier: "phase_b", query: start.keyword, ttlKind: "phaseB" });
       if (response.organicResults.length === 0) {
-        await d.store.recordBriefState(topicId, state("technical_failure", d.now(), ["The search returned no results for this keyword."]));
+        await d.store.recordBriefState(topicId, state("technical_failure", d.now(), ["The search returned no results for this keyword."]), start.approvedAt);
         return { ok: false, kind: "empty", reason: "no results" };
       }
       return {
@@ -99,11 +100,11 @@ export async function runPhaseB(makeDeps: BriefDepsFactory, steps: StepApi, para
       };
     } catch (err) {
       if (err instanceof SerpBudgetError) {
-        await d.store.recordBriefState(topicId, state("budget_stopped", d.now(), [`Search budget: ${err.reason} (${err.detail})`]));
+        await d.store.recordBriefState(topicId, state("budget_stopped", d.now(), [`Search budget: ${err.reason} (${err.detail})`]), start.approvedAt);
         return { ok: false, kind: "budget", reason: err.reason };
       }
       if (err instanceof SerpProviderError) {
-        await d.store.recordBriefState(topicId, state("technical_failure", d.now(), [`Search failed: ${err.outcome}: ${err.message}`]));
+        await d.store.recordBriefState(topicId, state("technical_failure", d.now(), [`Search failed: ${err.outcome}: ${err.message}`]), start.approvedAt);
         return { ok: false, kind: "provider", reason: err.outcome };
       }
       throw err;
@@ -146,7 +147,7 @@ export async function runPhaseB(makeDeps: BriefDepsFactory, steps: StepApi, para
     const d = await makeDeps();
     if (await d.isPaused()) return { ok: false, kind: "paused", reason: "engine paused" };
     const topic = await d.store.getTopic(topicId);
-    if (!topic || topic.status !== "approved") return { ok: false, kind: "failed", reason: "topic is no longer approved" };
+    if (!topic || topic.status !== "approved" || changed(topic.updatedAt)) return { ok: false, kind: "failed", reason: "topic is no longer approved" };
     const ctx = buildBriefContext(topic, snapshot, pages, d.config);
     let lastMessage = "";
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -167,17 +168,17 @@ export async function runPhaseB(makeDeps: BriefDepsFactory, steps: StepApi, para
         if (!isModelError(err)) throw err;
         lastMessage = err.message;
         if (err.kind === "budget") {
-          await d.store.recordBriefState(topicId, state("budget_stopped", d.now(), [`Spend limit: ${err.message}`]));
+          await d.store.recordBriefState(topicId, state("budget_stopped", d.now(), [`Spend limit: ${err.message}`]), start.approvedAt);
           return { ok: false, kind: "budget", reason: err.message };
         }
         if (err.kind === "rate_limited") {
-          await d.store.recordBriefState(topicId, state("rate_limited", d.now(), [`The model provider is rate limiting: ${err.message}`]));
+          await d.store.recordBriefState(topicId, state("rate_limited", d.now(), [`The model provider is rate limiting: ${err.message}`]), start.approvedAt);
           return { ok: false, kind: "rate_limited", reason: err.message };
         }
         if (err.kind !== "schema_invalid" || attempt === 2) break; // one retry, and only for unusable output
       }
     }
-    await d.store.recordBriefState(topicId, state("technical_failure", d.now(), [`The model call failed: ${lastMessage}`]));
+    await d.store.recordBriefState(topicId, state("technical_failure", d.now(), [`The model call failed: ${lastMessage}`]), start.approvedAt);
     return { ok: false, kind: "failed", reason: lastMessage };
   });
   if (!brief.ok) {
@@ -191,7 +192,7 @@ export async function runPhaseB(makeDeps: BriefDepsFactory, steps: StepApi, para
   return steps.run<BriefResult>("finish", async () => {
     const d = await makeDeps();
     const topic = await d.store.getTopic(topicId);
-    if (!topic || topic.status !== "approved") return { outcome: "skipped", reason: "not_approved", ...(topic ? { status: topic.status } : {}) };
+    if (!topic || topic.status !== "approved" || changed(topic.updatedAt)) return { outcome: "skipped", reason: "not_approved", ...(topic ? { status: topic.status } : {}) };
     const now = d.now();
     const version = (await d.store.latestPacketVersion(topicId)) + 1;
     const ctx = buildBriefContext(topic, snapshot, pages, d.config);
@@ -206,14 +207,17 @@ export async function runPhaseB(makeDeps: BriefDepsFactory, steps: StepApi, para
       await d.store.recordBriefState(
         topicId,
         state("gate_failed", now, reasons, { candidateJson: JSON.stringify(candidate).slice(0, MAX_CANDIDATE_JSON) }),
+        start.approvedAt,
       );
       return { outcome: "gate_failed", failures: reasons };
     }
 
     const packet = gate.packet;
     if (packet.trail) packet.trail.gate.notes = [...packet.trail.gate.notes, ...gate.notes];
-    await d.store.insertPacket(packet); // "exists" (a repeated step) is fine: same id, same content
+    // A competing run may have stored different content at the same version.
+    if ((await d.store.insertPacket(packet)) === "exists") throw new Error("Brief version conflict. Retry from the current topic.");
     const moved = await d.store.markBriefReady({
+      expectedUpdatedAt: start.approvedAt,
       topicId,
       packetVersion: version,
       at: now,

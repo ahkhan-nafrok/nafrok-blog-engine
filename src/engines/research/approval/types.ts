@@ -23,6 +23,7 @@ export interface ApprovalStore {
   getStatus(topicId: string): Promise<TopicStatus | null>;
   transition(args: {
     topicId: string;
+    packetVersion?: number;
     from: TopicStatus;
     to: TopicStatus;
     change: StatusChange;

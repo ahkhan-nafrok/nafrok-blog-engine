@@ -52,11 +52,12 @@ export class MongoBriefStore implements BriefStore {
     }
   }
 
-  async markBriefReady(a: { topicId: string; packetVersion: number; at: Date; note: string }): Promise<"applied" | "stale"> {
+  async markBriefReady(a: { expectedUpdatedAt?: number | undefined; topicId: string; packetVersion: number; at: Date; note: string }): Promise<"applied" | "stale"> {
     const brief: BriefState = { outcome: "ready", at: a.at, reasons: [], packetVersion: a.packetVersion };
     const res = await this.cols.topics.updateOne(
-      { _id: a.topicId, siteId: this.siteId, status: "approved" },
+      { _id: a.topicId, siteId: this.siteId, status: "approved", ...(a.expectedUpdatedAt === undefined ? {} : { updatedAt: new Date(a.expectedUpdatedAt) }) },
       {
+        $unset: { pendingBriefAt: "" },
         $set: { status: "brief_ready", updatedAt: a.at, brief },
         $push: { statusHistory: { from: "approved", to: "brief_ready", at: a.at, by: "system", note: a.note } },
       },
@@ -64,10 +65,10 @@ export class MongoBriefStore implements BriefStore {
     return res.matchedCount === 1 ? "applied" : "stale";
   }
 
-  async recordBriefState(topicId: string, state: BriefState): Promise<void> {
+  async recordBriefState(topicId: string, state: BriefState, expectedUpdatedAt?: number): Promise<void> {
     await this.cols.topics.updateOne(
-      { _id: topicId, siteId: this.siteId, status: "approved" },
-      { $set: { brief: state, updatedAt: state.at } },
+      { _id: topicId, siteId: this.siteId, status: "approved", ...(expectedUpdatedAt === undefined ? {} : { updatedAt: new Date(expectedUpdatedAt) }) },
+      { $unset: { pendingBriefAt: "" }, $set: { brief: state, updatedAt: state.at } },
     );
   }
 
@@ -81,6 +82,10 @@ export class MongoBriefStore implements BriefStore {
       .limit(limit)
       .toArray();
     return rows.map((topic) => ({ topic }));
+  }
+
+  getPacket(topicId: string, packetVersion: number) {
+    return this.cols.topicPackets.findOne({ siteId: this.siteId, topicId, packetVersion });
   }
 
   async getLatestPacket(topicId: string): Promise<TopicPacket | null> {

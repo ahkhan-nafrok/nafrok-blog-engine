@@ -5,6 +5,24 @@ import { HttpHeadingReader, MAX_HEADINGS, extractHeadings } from "@/tools/headin
 const page = (body: string, head = "<title>My Page</title>") => `<html><head>${head}</head><body>${body}</body></html>`;
 
 describe("extractHeadings", () => {
+  it("preserves decoded Open Graph titles and skips hidden and navigation subtrees", () => {
+    const html = page(
+      "<aside><h2>Sidebar</h2></aside><template><h2>Template</h2></template><form><h2>Form</h2></form>" +
+        "<h2>ERP &amp; <em>CRM</em><script>hidden</script></h2>",
+      '<meta property="og:title" content="Sales &amp; orders">',
+    );
+    expect(extractHeadings(html)).toEqual({
+      title: "Sales & orders",
+      headings: [{ level: 2, text: "ERP & CRM" }],
+      droppedForInjection: 0,
+    });
+  });
+
+  it("handles deep inline nesting without recursive text traversal", () => {
+    const html = page("<h2>" + "<span>".repeat(12000) + "Stock tracking" + "</span>".repeat(12000) + "</h2>");
+    expect(extractHeadings(html).headings).toEqual([{ level: 2, text: "Stock tracking" }]);
+  });
+
   it("reads title and H1 to H3 in order, ignoring body text, nav, footer and scripts", () => {
     const r = extractHeadings(
       page(`<nav><h2>Menu</h2></nav><h1>Main title</h1><p>Body copy that must never be read.</p><h2>Step <b>one</b></h2><h3>Detail</h3><h4>Too deep</h4><footer><h2>Footer</h2></footer><script>var h="<h2>x</h2>"</script>`),

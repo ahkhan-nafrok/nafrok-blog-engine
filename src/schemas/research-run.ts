@@ -23,6 +23,11 @@ export const ResearchRunDoc = z.object({
   status: RunStatus,
   startedAt: z.date(),
   endedAt: z.date().optional(),
+  /** Optional weekly search suggestions. Arrays keep untrusted terms out of Mongo field names. */
+  suggestions: z.object({
+    seeds: z.array(z.string()).max(50),
+    counts: z.array(z.object({ term: z.string(), count: z.number().int().positive().max(50) })).max(2500),
+  }).optional(),
   configVersions: z.record(z.string(), z.number().int()),
   /** e.g. found, deduped, rejected_R2, rejected_X1_EXCLUSION, labelled, label_failed, shortlisted */
   counts: z.record(z.string(), z.number().int().min(0)).default({}),

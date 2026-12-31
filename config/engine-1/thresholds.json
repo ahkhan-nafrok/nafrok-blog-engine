@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "description": "PROVISIONAL values from files 01 and 03. Tune after about four weeks of real runs. Weights must sum to 100.",
+  "version": 3,
+  "description": "Weekly suggestion breadth contributes up to six points inside evidence. Preserve relevance, intent and eligibility gates.",
   "registry": {
     "nearDuplicateMin": 0.8,
     "cannibalizationMin": 0.6,
@@ -42,6 +42,7 @@
     ]
   },
   "scoring": {
+    "suggestionPoints": 6,
     "weights": {
       "relevance": 30,
       "intentFit": 20,
@@ -61,7 +62,7 @@
   },
   "pipeline": {
     "labelBatchSize": 20,
-    "evidenceTopN": 25,
+    "evidenceTopN": 45,
     "shortlistSize": 15,
     "freshnessWindowDays": 14
   },

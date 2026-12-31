@@ -27,6 +27,7 @@ export class MemoryTopicStore implements RegistryStore {
     t.statusHistory.push({ from: t.status, to: "candidate", at: a.at, by: "system" });
     t.status = "candidate";
     t.researchRunId = a.runId;
+    delete t.competitionProxy;
     t.verdict = a.verdict;
     t.updatedAt = a.at;
     t.sources.push(...a.sources);

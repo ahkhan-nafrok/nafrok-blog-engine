@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { MongoApprovalStore, type TopicsPage as TopicsPageData, type TopicWithRun } from "@/lib/db/approval.repo";
 import { NOTE_MAX_CHARS } from "@/engines/research/approval/decide";
 import { Badge, Card, NoticeBanner, buttonClass } from "../components";
+import { buyerTask } from "@/engines/research/scoring/score";
 import { noticeFor } from "../notices";
 import { decideAction } from "./actions";
 
@@ -40,6 +41,7 @@ function SourceList({ topic }: { topic: TopicDoc }) {
 function ShortlistCard({ item }: { item: TopicWithRun }) {
   const t = item.topic;
   const overlaps = t.verdict?.verdict === "CANNIBALIZATION_RISK";
+  const task = t.allowTermMatch && buyerTask(t.displayKeyword);
   return (
     <article className="rounded-xl border border-neutral-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -55,6 +57,7 @@ function ShortlistCard({ item }: { item: TopicWithRun }) {
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         <Badge>{t.type}</Badge>
+        {task ? <Badge tone="info">{task}</Badge> : null}
         {t.intent ? <Badge tone="info">{t.intent}</Badge> : null}
         {t.funnelStage ? <Badge tone="info">{t.funnelStage}</Badge> : null}
         {t.relevance !== undefined ? <Badge tone={t.relevance >= 4 ? "ok" : "neutral"}>relevance {t.relevance}/5</Badge> : null}

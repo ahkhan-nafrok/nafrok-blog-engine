@@ -1,4 +1,4 @@
-import { load } from "cheerio";
+import { parse, type DefaultTreeAdapterTypes } from "parse5";
 import { HttpError } from "../http/polite";
 import { isGoogleRedirect, resolveGoogleRedirect, type RedirectOptions } from "../serp/redirect";
 import { cleanWebText, findInjection } from "../text/untrusted";
@@ -13,31 +13,65 @@ export type HeadingHttp = {
   getText(url: string): Promise<{ status: number; text: string; finalUrl: string; contentType: string }>;
 };
 
+const skip = new Set(["script", "style", "noscript", "template", "nav", "footer", "aside", "form"]);
+
+// Keep traversal iterative even for deeply nested pages. Only collect text
+// inside titles and H1–H3, never concatenate the entire page.
+function pageFields(root: DefaultTreeAdapterTypes.Document) {
+  type Node = DefaultTreeAdapterTypes.Node;
+  type Field = { tag: string; parts: string[] };
+  const fields: Field[] = [];
+  const stack: { node: Node; field?: Field | undefined }[] = [{ node: root }];
+  while (stack.length) {
+    const entry = stack.pop()!;
+    const node = entry.node;
+    let field = entry.field;
+    if ("value" in node && node.nodeName === "#text") field?.parts.push(node.value);
+    if ("tagName" in node) {
+      const tag = node.tagName;
+      if (skip.has(tag)) continue;
+      if (tag === "meta" && node.attrs.some(a => a.name === "property" && a.value === "og:title")) {
+        fields.push({ tag, parts: [node.attrs.find(a => a.name === "content")?.value ?? ""] });
+      }
+      if (tag === "title" || /^h[123]$/.test(tag)) {
+        field = { tag, parts: [] };
+        fields.push(field);
+      }
+    }
+    if ("childNodes" in node) {
+      for (let i = node.childNodes.length - 1; i >= 0; i--) {
+        stack.push({ node: node.childNodes[i]!, field });
+      }
+    }
+  }
+  return fields;
+}
+
 /**
  * Pure. Titles and H1 to H3 only, in page order; body copy is never read (file 03, B14). Headings inside navigation,
  * footers and sidebars are skipped, repeats removed, and any heading that looks like an instruction to a model is dropped.
  */
 export function extractHeadings(html: string): { title: string; headings: Heading[]; droppedForInjection: number } {
-  const $ = load(html);
-  $("script,style,noscript,template,nav,footer,aside,form").remove();
-  const title = cleanWebText($("title").first().text() || $('meta[property="og:title"]').attr("content") || "", MAX_TITLE_CHARS);
+  const fields = pageFields(parse(html));
+  const title = cleanWebText(fields.find(f => f.tag === "title")?.parts.join("") ||
+    fields.find(f => f.tag === "meta")?.parts.join(""), MAX_TITLE_CHARS);
   const seen = new Set<string>();
   const headings: Heading[] = [];
   let droppedForInjection = 0;
-  $("h1,h2,h3").each((_, el) => {
-    if (headings.length >= MAX_HEADINGS) return false;
-    const tag = el.tagName.toLowerCase();
-    const text = cleanWebText($(el).text(), MAX_HEADING_CHARS);
-    if (text.length < 3) return;
+  for (const { tag, parts } of fields) {
+    if (headings.length >= MAX_HEADINGS) break;
+    if (tag === "title" || tag === "meta") continue;
+    const text = cleanWebText(parts.join(""), MAX_HEADING_CHARS);
+    if (text.length < 3) continue;
     if (findInjection(text)) {
       droppedForInjection++;
-      return;
+      continue;
     }
     const key = text.toLowerCase();
-    if (seen.has(key)) return;
+    if (seen.has(key)) continue;
     seen.add(key);
     headings.push({ level: Number(tag.slice(1)) as 1 | 2 | 3, text });
-  });
+  }
   if (findInjection(title)) return { title: "", headings, droppedForInjection: droppedForInjection + 1 };
   return { title, headings, droppedForInjection };
 }

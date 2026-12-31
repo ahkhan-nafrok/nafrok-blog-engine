@@ -1,3 +1,5 @@
+import { weeklyRunKey } from "./run-key";
+import { compare, observe, snapshot, type Observation, type Signal, type Snapshot } from "../scoring/signals";
 import { newId } from "@/lib/ids";
 import { configVersions } from "@/lib/config/engine-1";
 import type { RunStatus, TopicDoc } from "@/schemas";
@@ -5,7 +7,7 @@ import { runStatusForBudgetReason, type BudgetReason } from "@/tools/serp/gatewa
 import { screenAndRegister } from "@/tools/registry/screen";
 import type { RawCandidate } from "@/tools/registry/types";
 import { LabelStop, labelBatch } from "../labelling/label";
-import { clusterOf, isShortlistable, rankByScore, scoreTopic, selectShortlist } from "../scoring/score";
+import { clusterOf, currentQuery, evidenceTargets, isShortlistable, scoreTopic, selectShortlist } from "../scoring/score";
 import { candidatesFromFeed, candidatesFromSerp, candidatesFromSitemap } from "./candidates";
 import { evidenceFromSerp } from "./evidence";
 import type { DepsFactory, PhaseADeps, StepApi } from "./ports";
@@ -111,13 +113,16 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
     };
   }));
 
+  const observations: Observation[] = [];
+  let weekly: Snapshot | undefined;
+  let signals = new Map<string, Signal>();
   try {
     // ---- A2 to A5: seed expansion, screen, filter, register ---------------------------------------
     const seedBatches = chunk(Array.from({ length: cfgNow.seedCount }, (_, i) => i), cfgNow.batchSize);
     for (const [i, indexes] of seedBatches.entries()) {
       if (stopped()) break;
       const useSerp = serpStatus === null;
-      const r = await steps.run(`collect-seeds-${i}`, async (): Promise<Stop & { live: number; failed: number; stoppedBy: BudgetReason | null }> => {
+      const r = await steps.run(`collect-seeds-${i}`, async (): Promise<Stop & { observations?: Observation[]; live: number; failed: number; stoppedBy: BudgetReason | null }> => {
         const d = await makeDeps();
         const paused = await pausedNow(d);
         if (paused.stop) return { ...paused, live: 0, failed: 0, stoppedBy: null };
@@ -129,18 +134,36 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
           ? await d.serp.runBatch(runId, seeds.map((s) => ({ query: s.phrase, tier: "p1_seed" as const, ttlKind: "seed" as const })))
           : { entries: [], stoppedBy: null };
         const byQuery = new Map(batch.entries.map((e) => [e.query, e.response]));
+        const stopwords = new Set(d.config.thresholds.registry.stopwords);
         const candidates = seeds.flatMap((s) => candidatesFromSerp(s, byQuery.get(s.phrase) ?? null, d.now()));
         await screenAndRegister(screenArgs(d, runId, candidates));
         return {
+          observations: seeds.flatMap(s => observe(s, byQuery.get(s.phrase), d.now(), stopwords) ?? []),
           live: batch.entries.filter((e) => e.response && !e.fromCache).length,
           failed: batch.entries.filter((e) => !e.response).length,
           stoppedBy: batch.stoppedBy,
         };
       });
       if (r.stop) hardStop = r.stop;
+      observations.push(...(r.observations ?? []));
       if (r.failed > 0) serpGaps = true;
       noteSerp(r.stoppedBy);
       if (!stopped() && r.live > 0 && i < seedBatches.length - 1) await steps.sleep(`gap-seeds-${i}`, cfgNow.gapMs);
+    }
+
+    if (observations.length && !serpGaps && !serpStatus && !stopped()) {
+      const current = snapshot(observations);
+      const previous = await steps.run("suggestion-baseline", async () => {
+        const d = await makeDeps();
+        const run = await d.store.getRun(runId);
+        if (!run || run.runKey !== weeklyRunKey(run.startedAt) || run.trigger !== "schedule") return null;
+        const prior = await d.store.getRunByKey(weeklyRunKey(new Date(run.startedAt.getTime() - 7 * DAY_MS)));
+        if (!prior || prior.trigger !== "schedule" || !["completed", "completed_with_errors"].includes(prior.status)) return null;
+        if (["seeds", "site", "thresholds"].some(k => prior.configVersions[k] !== run.configVersions[k])) return null;
+        return prior.suggestions ?? null;
+      });
+      signals = compare(current, previous ?? undefined);
+      if (params.runKey.startsWith("weekly-")) weekly = current;
     }
 
     // ---- A2 (other sources): competitor sitemaps, feeds, imported rows -----------------------------
@@ -229,19 +252,18 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
         // Rank the top N by provisional score, then keep only those still unmeasured. On a resume the topics
         // that already have evidence (or are already shortlisted) are included in the ranking but not fetched
         // again, so a resume fills the gaps and never reaches past the original top N.
+        const now = d.now();
         const ranked = (await d.store.topicsForRun(runId))
-          .filter((t) => (t.status === "candidate" || t.status === "shortlisted") && isShortlistable(t))
+          .filter((t) => (t.status === "candidate" || t.status === "shortlisted") && isShortlistable(t) && currentQuery(t, now))
           .map((t) => ({
             id: t._id,
+            cluster: clusterOf(t),
             displayKeyword: t.displayKeyword,
             relevance: t.relevance,
-            score: scoreTopic(t, cfg, { assumeCompetition: 0.5 }).score,
+            score: scoreTopic(t, cfg, { assumeCompetition: 0.5, signal: signals.get(t.normKey) }).score,
             measured: t.competitionProxy !== undefined,
           }));
-        return rankByScore(ranked)
-          .slice(0, cfgNow.evidenceTopN)
-          .filter((x) => !x.measured)
-          .map((x) => x.id);
+        return evidenceTargets(ranked, cfgNow.evidenceTopN);
       });
       for (const [i, ids] of chunk(targets, cfgNow.batchSize).entries()) {
         if (stopped() || serpStatus !== null) break;
@@ -283,10 +305,11 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
         const topics = (await d.store.topicsForRun(runId)).filter(
           (t): t is TopicDoc & { relevance: number } => (t.status === "candidate" || t.status === "shortlisted") && t.relevance !== undefined,
         );
-        const scored = topics.map((t) => ({ t, ...scoreTopic(t, cfg) }));
+        const scored = topics.map((t) => ({ t, ...scoreTopic(t, cfg, { signal: signals.get(t.normKey) }) }));
         await d.store.saveScores(scored.map((s) => ({ id: s.t._id, score: s.score, breakdown: s.breakdown, reasons: s.reasons })), d.now());
+        const now = d.now();
         const eligible = scored
-          .filter((s) => isShortlistable(s.t))
+          .filter(({ t }) => isShortlistable(t) && currentQuery(t, now) && t.competitionProxy !== undefined)
           .map((s) => ({
             id: s.t._id,
             score: s.score,
@@ -295,7 +318,7 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
             measured: s.t.competitionProxy !== undefined,
             cluster: clusterOf(s.t),
           }));
-        // Measured topics first, at most MAX_PER_CLUSTER per seed theme (see scoring/score.ts).
+        // A smaller measured list is preferable to filling empty slots with guesses.
         const ids = selectShortlist(eligible, cfgNow.shortlistSize);
         await d.store.applyShortlist(runId, ids, d.now());
         return { scored: scored.length, shortlisted: ids.length };
@@ -323,6 +346,7 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
     const final: RunStatus =
       hardStop ?? serpStatus ?? (serpGaps ? "partial_serp_failure" : (run?.errors.length ?? 0) > 0 ? "completed_with_errors" : "completed");
     await d.store.patchRun(runId, {
+      ...(weekly ? { suggestions: weekly } : {}),
       status: final,
       endedAt: d.now(),
       counts,

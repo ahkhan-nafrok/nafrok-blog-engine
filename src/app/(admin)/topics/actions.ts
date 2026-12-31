@@ -23,7 +23,8 @@ export async function decideAction(formData: FormData): Promise<void> {
   if (typeof topicId !== "string" || !TOPIC_ID.test(topicId) || !decision) redirect("/topics?r=bad_request");
 
   const { siteId, cols } = await adminContext();
-  const out: DecisionOutcome = await applyDecision(new MongoApprovalStore(cols.topics, cols.researchRuns, siteId), {
+  const store = new MongoApprovalStore(cols.topics, cols.researchRuns, siteId);
+  const out: DecisionOutcome = await applyDecision(store, {
     topicId,
     decision,
     note: formData.get("note"),
@@ -35,7 +36,7 @@ export async function decideAction(formData: FormData): Promise<void> {
     case "applied":
       if (out.to === "approved") {
         // The status is already saved. The event only starts the next stage; a failed send never undoes the approval.
-        code = await sendTopicApproved(topicId, out.at).then(
+        code = await sendTopicApproved(topicId, out.at, out.at).then(() => store.markDelivered(topicId, out.at)).then(
           () => "approved",
           () => "approved_no_event",
         );

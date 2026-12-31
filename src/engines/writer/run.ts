@@ -77,7 +77,8 @@ async function loadPacket(deps: WriterRunDeps, article: ArticleDoc): Promise<Loa
   const topic = await deps.source.getTopic(article.topicId);
   if (!topic) return { problem: { kind: "topic_changed", reason: "The topic no longer exists." } };
   if (topic.status !== "queued") return { problem: { kind: "topic_changed", reason: `The topic is no longer queued (it is "${topic.status}").` } };
-  const raw = await deps.source.getLatestPacket(article.topicId);
+  if (topic.packetVersion !== article.packetVersion) return { problem: { kind: "topic_changed", reason: "The queued brief version is missing or changed." } };
+  const raw = await deps.source.getPacket(article.topicId, article.packetVersion);
   if (!raw) return { problem: { kind: "packet_invalid", reason: "No brief (Topic Packet) was found for this topic." } };
   const parsed = TopicPacket.safeParse(raw);
   if (!parsed.success) {
@@ -85,7 +86,7 @@ async function loadPacket(deps: WriterRunDeps, article: ArticleDoc): Promise<Loa
     return { problem: { kind: "packet_invalid", reason: `The brief does not match the Topic Packet schema (${first ? `${first.path.join(".") || "root"}: ${first.message}` : "unknown"}).` } };
   }
   if (parsed.data.packetVersion !== article.packetVersion) {
-    return { problem: { kind: "topic_changed", reason: `A newer brief exists (v${parsed.data.packetVersion}; this article started from v${article.packetVersion}).` } };
+    return { problem: { kind: "topic_changed", reason: `Unexpected brief version (v${parsed.data.packetVersion}; this article started from v${article.packetVersion}).` } };
   }
   const problems = packetProblems(parsed.data);
   if (problems.length) return { problem: { kind: "packet_invalid", reason: `The brief is not usable: ${problems.join("; ")}.` } };

@@ -18,6 +18,9 @@ export class MemoryResearchStore extends MemoryTopicStore implements ResearchSto
     this.runs.set(run._id, run);
     return { run: structuredClone(run), created: true };
   }
+  async getRunByKey(runKey: string) {
+    return structuredClone([...this.runs.values()].find(r => r.runKey === runKey) ?? null);
+  }
   async getRun(id: string) {
     const r = this.runs.get(id);
     return r ? structuredClone(r) : null;
@@ -64,7 +67,7 @@ export class MemoryResearchStore extends MemoryTopicStore implements ResearchSto
   }
   async saveEvidence(id: string, evidence: Evidence[], proxy: TopicDoc["competitionProxy"], at: Date) {
     const t = this.topics.get(id);
-    if (!t) return;
+    if (!t || !["candidate", "shortlisted"].includes(t.status)) return;
     t.evidence = [...t.evidence.filter((x) => !evidence.some((e) => e.kind === x.kind && e.source === x.source)), ...evidence];
     if (proxy) t.competitionProxy = proxy;
     t.updatedAt = at;
@@ -72,7 +75,7 @@ export class MemoryResearchStore extends MemoryTopicStore implements ResearchSto
   async saveScores(items: Array<{ id: string; score: number; breakdown: TopicDoc["scoreBreakdown"]; reasons: string[] }>, at: Date) {
     for (const i of items) {
       const t = this.topics.get(i.id);
-      if (t) Object.assign(t, { score: i.score, scoreBreakdown: i.breakdown, scoreReasons: i.reasons, updatedAt: at });
+      if (t && ["candidate", "shortlisted"].includes(t.status)) Object.assign(t, { score: i.score, scoreBreakdown: i.breakdown, scoreReasons: i.reasons, updatedAt: at });
     }
   }
   async applyShortlist(runId: string, ids: string[], at: Date) {

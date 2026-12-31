@@ -111,9 +111,15 @@ function setup(o: { adapter?: ReturnType<typeof adapter>; reader?: ReturnType<ty
     run: async (name, fn) => { names.push(name); return JSON.parse(JSON.stringify((await fn()) ?? null)); },
     sleep: async () => {},
   };
-  const run = () => runPhaseB(deps, steps, { topicId: TOPIC._id });
+  const run = (expectedUpdatedAt?: number) => runPhaseB(deps, steps, { topicId: TOPIC._id, expectedUpdatedAt });
   return { run, store, serpStore, usage, ad, rd, requests, names, state };
 }
+
+it("ignores a delayed approval after the brief has been sent back", async () => {
+  const t = setup();
+  expect(await t.run(TOPIC.updatedAt.getTime() - 1)).toMatchObject({ outcome: "skipped", reason: "not_approved" });
+  expect(t.names).toEqual(["start"]);
+});
 
 describe("pickPages", () => {
   it("takes up to 5 distinct sites in order, skipping our own site and files", () => {

@@ -1,33 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeClient, getDb } from "@/lib/db/client";
+import { closeClient, getDb } from "../helpers/integration-db";
 import { collectionsFor } from "@/lib/db/collections";
 import { ensureIndexes } from "@/lib/db/indexes";
 import { ensureRuntimeSettings } from "@/lib/db/settings";
 import { newId } from "@/lib/ids";
 
-// Uses a throwaway siteId so it can never touch real data, and refuses to run on a non-test database.
 const siteId = `test-${Date.now()}`;
 const now = new Date();
 
 describe("mongodb integration", () => {
   beforeAll(async () => {
     const db = await getDb();
-    if (!/test/i.test(db.databaseName)) {
-      throw new Error(`Refusing to run: MONGODB_DB "${db.databaseName}" does not contain "test".`);
-    }
     await ensureIndexes(db);
   });
 
-  afterAll(async () => {
-    const c = collectionsFor(await getDb());
-    await Promise.all([
-      c.topics.deleteMany({ siteId }),
-      c.researchRuns.deleteMany({ siteId }),
-      c.screenings.deleteMany({ siteId }),
-      c.config.deleteMany({ siteId }),
-    ]);
-    await closeClient();
-  });
+  afterAll(closeClient);
 
   it("creates fail-closed settings and never overwrites them", async () => {
     const c = collectionsFor(await getDb());

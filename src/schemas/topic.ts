@@ -79,6 +79,7 @@ export const TopicDoc = z.object({
   timeSensitive: z.boolean().default(false),
   expiresAt: z.date().optional(),
   needsPrimarySource: z.boolean().default(false),
+  pendingBriefAt: z.date().optional(),
   brief: BriefState.optional(),
 
   researchRunId: z.string(),

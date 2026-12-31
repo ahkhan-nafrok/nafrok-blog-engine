@@ -30,17 +30,18 @@ export function parsePacketDecision(value: unknown): PacketDecision | null {
 
 export async function applyPacketDecision(
   store: ApprovalStore,
-  args: { topicId: string; decision: PacketDecision; note?: unknown; now: Date },
+  args: { topicId: string; packetVersion: number; decision: PacketDecision; note?: unknown; now: Date },
 ): Promise<PacketOutcome> {
   const current = await store.getStatus(args.topicId);
   if (current === null) return { kind: "not_found" };
+  if (!Number.isSafeInteger(args.packetVersion) || args.packetVersion < 1) return { kind: "stale", status: current };
   const rule = PACKET_TRANSITIONS[args.decision];
   if (!rule.from.includes(current)) return { kind: "refused", reason: "not_allowed", status: current };
   const note = cleanNote(args.note);
   if (note.length > NOTE_MAX_CHARS) return { kind: "refused", reason: "note_too_long", status: current };
   if (rule.noteRequired && note === "") return { kind: "refused", reason: "note_required", status: current };
   const change: StatusChange = { from: current, to: rule.to, at: args.now, by: "admin", ...(note ? { note } : {}) };
-  const result = await store.transition({ topicId: args.topicId, from: current, to: rule.to, change, at: args.now });
+  const result = await store.transition({ topicId: args.topicId, packetVersion: args.packetVersion, from: current, to: rule.to, change, at: args.now });
   if (result === "applied") return { kind: "applied", decision: args.decision, to: rule.to, at: args.now };
   return { kind: "stale", status: await store.getStatus(args.topicId) };
 }

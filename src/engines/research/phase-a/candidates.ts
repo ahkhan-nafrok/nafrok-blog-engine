@@ -73,7 +73,7 @@ export function candidatesFromSitemap(
 ): RawCandidate[] {
   const since = now.getTime() - freshnessDays * DAY_MS;
   return res.urls
-    .filter((u) => u.lastmod && u.lastmod.getTime() >= since)
+    .filter((u) => u.lastmod && u.lastmod.getTime() >= since && u.lastmod <= now)
     .sort((a, b) => (b.lastmod?.getTime() ?? 0) - (a.lastmod?.getTime() ?? 0))
     .flatMap((u) => {
       const keyword = phraseFromUrl(u.loc);
@@ -93,11 +93,11 @@ export function candidatesFromFeed(
 ): RawCandidate[] {
   const since = now.getTime() - freshnessDays * DAY_MS;
   return res.items
-    .filter((i) => i.title.length >= 8 && (i.publishedAt ? i.publishedAt.getTime() >= since : source.type === "regulatory"))
+    .filter((i) => i.title.length >= 8 && (i.publishedAt ? i.publishedAt.getTime() >= since && i.publishedAt <= now : source.type === "regulatory"))
     .slice(0, 50)
     .map((i) => ({
       keyword: tidy(i.title, 120),
       type: source.type,
-      source: { kind: "feed" as const, name: source.name, url: i.link, seenAt: now },
+      source: { kind: "feed" as const, name: source.name, url: i.link, seenAt: i.publishedAt ?? now },
     }));
 }

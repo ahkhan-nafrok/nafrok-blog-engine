@@ -27,7 +27,7 @@ function makeAdapter(opts: { fail?: boolean; extraRelated?: string[] } = {}) {
         organicResults: ["a-blog.com", "b-site.in", "wikipedia.org", "c.com", "d.com"].map((d, i) => ({
           position: i + 1, title: `${query} ${i}`, url: `https://${d}/p${i}`, domain: d, snippet: "",
         })),
-        relatedSearches: [`${query} pricing`, `${query} checklist`, ...(opts.extraRelated ?? [])],
+        relatedSearches: ["crm pricing for distributors", "erp migration checklist", ...(opts.extraRelated ?? [])],
         peopleAlsoAsk: [`what is ${query}?`],
         features: ["people_also_ask"],
         retrievedAt: NOW,
@@ -104,6 +104,19 @@ function setup(o: { adapter?: ReturnType<typeof makeAdapter>; transport?: Return
 }
 
 describe("Phase A pipeline (fakes for SERP and model, in-memory stores)", () => {
+  it("persists weekly suggestions and rewards growth from the same seed panel", async () => {
+    const s = setup({ adapter: makeAdapter({ extraRelated: ["crm automation india"] }) });
+    const previous = new Date(NOW.getTime() - 7 * 86400000);
+    const { run } = await s.store.startRun({ siteId: "nafrok", trigger: "schedule", now: previous, id: "prior", runKey: weeklyRunKey(previous), configVersions: { seeds: cfg.seeds.version, thresholds: cfg.thresholds.version, site: cfg.site.version } });
+    await s.store.patchRun(run._id, { status: "completed", suggestions: { seeds: cfg.seeds.seeds.slice(0,3).map(s => s.phrase).sort(), counts: [] } });
+    const result = await s.run({ trigger: "schedule", runKey: weeklyRunKey(NOW) });
+    if (result.outcome !== "finished") throw Error("run failed");
+    const saved = await s.store.getRun(result.runId);
+    expect(saved?.suggestions?.counts).toContainEqual({ term: "automation crm india", count: 3 });
+    const topics = await s.store.topicsForRun(result.runId);
+    expect(topics.find(t => t.normKey === "automation crm india")?.scoreReasons.join(" ")).toContain("Evidence +6");
+  });
+
   it("runs end to end and stores consistent results", async () => {
     const s = setup();
     const r = await s.run();
@@ -121,7 +134,8 @@ describe("Phase A pipeline (fakes for SERP and model, in-memory stores)", () => 
     expect(shortlist.length).toBeGreaterThan(0);
     expect(shortlist.length).toBeLessThanOrEqual(4);
     for (const t of shortlist) {
-      expect(t.relevance).toBeGreaterThanOrEqual(3);
+      expect(t.relevance).toBeGreaterThanOrEqual(4);
+      expect(t.competitionProxy).toBeDefined();
       expect(t.intent).not.toBe("navigational");
       expect(t.score).toBeDefined();
       expect(t.scoreReasons.length).toBeGreaterThan(0);

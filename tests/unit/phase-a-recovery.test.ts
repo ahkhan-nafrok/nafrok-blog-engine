@@ -27,7 +27,7 @@ const okResponse = (query: string): SerpResponse => ({
     domain: d,
     snippet: "",
   })),
-  relatedSearches: [`${query} pricing`, `${query} checklist`],
+  relatedSearches: ["crm pricing for distributors", "erp migration checklist"],
   peopleAlsoAsk: [`what is ${query}?`],
   features: ["people_also_ask"],
   retrievedAt: NOW,

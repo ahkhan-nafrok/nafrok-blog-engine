@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.12.0",
+    "node": ">=22.13.0",
     "npm": ">=10.9.0"
   },
   "scripts": {
@@ -21,6 +21,7 @@
     "inngest:dev": "npx --yes inngest-cli@latest dev -u http://localhost:3000/api/inngest",
     "env:check": "tsx --env-file=.env.local scripts/check-env.ts",
     "config:check": "tsx scripts/check-config.ts",
+    "db:rehearse": "tsx scripts/restore-rehearsal.mts",
     "db:ping": "tsx --env-file=.env.local scripts/db-ping.mts",
     "db:init": "tsx --env-file=.env.local scripts/db-init.mts",
     "serp:probe": "tsx --env-file=.env.local scripts/serp-probe.mts",
@@ -55,27 +56,32 @@
     "pub:preview": "tsx --env-file=.env.local scripts/pub-preview.mts"
   },
   "dependencies": {
-    "cheerio": "1.2.0",
-    "fast-xml-parser": "5.11.2",
+    "fast-xml-parser": "5.12.2",
     "inngest": "4.26.2",
-    "mongodb": "7.8.0",
-    "next": "16.4.4",
+    "mongodb": "7.10.1",
+    "next": "16.5.3",
     "openai": "7.47.0",
+    "parse5": "8.1.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
+  },
+  "overrides": {
+    "inngest": { "zod": "$zod" },
+    "gcp-metadata@8.1.4": { "gaxios": "7.3.1" }
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.4",
     "@types/node": "22.20.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "eslint": "10.14.0",
-    "eslint-config-next": "16.4.4",
+    "eslint": "10.17.0",
+    "eslint-config-next": "16.5.3",
     "prettier": "3.9.10",
     "tailwindcss": "4.3.4",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
+    "vite": "8.3.8",
     "vitest": "5.1.0"
   }
 }

@@ -28,18 +28,18 @@ export class MemoryBriefStore implements BriefStore {
     this.packets.push(structuredClone(p));
     return "inserted" as const;
   }
-  async markBriefReady(a: { topicId: string; packetVersion: number; at: Date; note: string }) {
+  async markBriefReady(a: { expectedUpdatedAt?: number | undefined; topicId: string; packetVersion: number; at: Date; note: string }) {
     const t = this.topics.get(a.topicId);
-    if (!t || t.status !== "approved") return "stale" as const;
+    if (!t || t.status !== "approved" || (a.expectedUpdatedAt !== undefined && t.updatedAt.getTime() !== a.expectedUpdatedAt)) return "stale" as const;
     t.statusHistory.push({ from: "approved", to: "brief_ready", at: a.at, by: "system", note: a.note });
     t.status = "brief_ready";
     t.updatedAt = a.at;
     t.brief = { outcome: "ready", at: a.at, reasons: [], packetVersion: a.packetVersion };
     return "applied" as const;
   }
-  async recordBriefState(topicId: string, state: BriefState) {
+  async recordBriefState(topicId: string, state: BriefState, expectedUpdatedAt?: number) {
     const t = this.topics.get(topicId);
-    if (t && t.status === "approved") {
+    if (t && t.status === "approved" && (expectedUpdatedAt === undefined || t.updatedAt.getTime() === expectedUpdatedAt)) {
       t.brief = state;
       t.updatedAt = state.at;
     }

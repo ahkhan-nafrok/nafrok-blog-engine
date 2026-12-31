@@ -12,7 +12,7 @@ import type { LabelUpdate } from "../labelling/label";
 export type RunPatch = Partial<
   Pick<
     ResearchRunDoc,
-    "status" | "endedAt" | "counts" | "serpCallsUsed" | "serpCallsByTier" | "modelCalls" | "inputTokens" | "outputTokens" | "estimatedCostUsd"
+    "suggestions" | "status" | "endedAt" | "counts" | "serpCallsUsed" | "serpCallsByTier" | "modelCalls" | "inputTokens" | "outputTokens" | "estimatedCostUsd"
   >
 >;
 
@@ -27,6 +27,7 @@ export interface ResearchStore extends RegistryStore {
     now: Date;
     id: string;
   }): Promise<{ run: ResearchRunDoc; created: boolean }>;
+  getRunByKey(runKey: string): Promise<ResearchRunDoc | null>;
   getRun(runId: string): Promise<ResearchRunDoc | null>;
   patchRun(runId: string, patch: RunPatch): Promise<void>;
   addRunError(runId: string, e: { step: string; message: string; at: Date }): Promise<void>;

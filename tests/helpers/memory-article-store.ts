@@ -156,14 +156,14 @@ export class MemoryPacketSource implements PacketSource {
   }
   async getTopic(topicId: string) {
     const t = this.topics.get(topicId);
-    return t ? { topicId: t.topicId, siteId: t.siteId, displayKeyword: t.displayKeyword, status: t.status, updatedAt: t.updatedAt } : null;
+    return t ? { topicId: t.topicId, packetVersion: t.packetVersion, siteId: t.siteId, displayKeyword: t.displayKeyword, status: t.status, updatedAt: t.updatedAt } : null;
   }
   async listQueued(limit: number) {
     return [...this.topics.values()]
       .filter((t) => t.status === "queued")
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
       .slice(0, limit)
-      .map((t) => ({ topicId: t.topicId, siteId: t.siteId, displayKeyword: t.displayKeyword, status: t.status, updatedAt: t.updatedAt }));
+      .map((t) => ({ topicId: t.topicId, packetVersion: t.packetVersion, siteId: t.siteId, displayKeyword: t.displayKeyword, status: t.status, updatedAt: t.updatedAt }));
   }
   async getPacket(topicId: string, packetVersion: number) {
     const p = this.packets.find((x) => x.topicId === topicId && x.packetVersion === packetVersion);

@@ -1,11 +1,10 @@
 /**
  * Integration test for every Mongo store, against a TEST database only.
  *   npm run test:db
- * Safety: skipped unless MONGODB_DB contains "test". Uses a throwaway siteId and deletes everything it wrote.
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeClient, getDb } from "@/lib/db/client";
+import { closeClient, getDb } from "../helpers/integration-db";
 import { collectionsFor, type Collections } from "@/lib/db/collections";
 import { ensureIndexes } from "@/lib/db/indexes";
 import { MongoSerpStore } from "@/lib/db/serp.repo";
@@ -14,33 +13,20 @@ import { MongoUsageStore } from "@/lib/db/usage.repo";
 import type { SearchLogDoc, SerpCacheDoc, UsageLogDoc } from "@/schemas";
 import { screenAndRegister } from "@/tools/registry/screen";
 
-const enabled = Boolean(process.env.MONGODB_URI && process.env.MONGODB_DB && /test/i.test(process.env.MONGODB_DB));
 const siteId = `itest-${randomUUID().slice(0, 8)}`;
 let cols: Collections;
 
 beforeAll(async () => {
-  if (!enabled) return;
   const db = await getDb();
   await ensureIndexes(db);
   cols = collectionsFor(db);
 });
 
-afterAll(async () => {
-  if (enabled) {
-    await Promise.all([
-      cols.topics.deleteMany({ siteId }),
-      cols.screenings.deleteMany({ siteId }),
-      cols.usageLogs.deleteMany({ siteId }),
-      cols.serpCache.deleteMany({ siteId }),
-      cols.searchLogs.deleteMany({ siteId }),
-    ]);
-  }
-  await closeClient();
-});
+afterAll(closeClient);
 
 const t = (iso: string) => new Date(iso);
 
-describe.skipIf(!enabled)("MongoSerpStore", () => {
+describe("MongoSerpStore", () => {
   const log = (p: Partial<SearchLogDoc> & Pick<SearchLogDoc, "_id" | "startedAt">): SearchLogDoc => ({
     siteId, runId: "run_a", tier: "p1_seed", queryHash: "h", query: "q", attempt: 1, durationMs: 5,
     outerStatus: 200, innerStatus: 200, errorHeader: null, errorCode: null, outcome: "ok",
@@ -79,7 +65,7 @@ describe.skipIf(!enabled)("MongoSerpStore", () => {
   });
 });
 
-describe.skipIf(!enabled)("MongoUsageStore", () => {
+describe("MongoUsageStore", () => {
   const row = (id: string, at: string, over: Partial<UsageLogDoc> = {}): UsageLogDoc => ({
     _id: `${siteId}-${id}`, siteId, stage: "e1_label", model: "m", inputTokens: 10, outputTokens: 5,
     estimatedCostUsd: 0.01, durationMs: 3, status: "ok", createdAt: t(at), ...over,
@@ -98,7 +84,7 @@ describe.skipIf(!enabled)("MongoUsageStore", () => {
   });
 });
 
-describe.skipIf(!enabled)("MongoTopicStore + screenAndRegister", () => {
+describe("MongoTopicStore + screenAndRegister", () => {
   const thresholds = { nearDuplicateMin: 0.8, cannibalizationMin: 0.6, rejectedCooldownDays: 90, deferredResurfaceDays: 30, stopwords: ["for", "the", "how", "to"] };
   const cand = (keyword: string) => ({ keyword, type: "evergreen" as const, source: { kind: "seed" as const, name: "seed", seenAt: t("2026-11-05T10:00:00Z") } });
   const go = (runId: string, keywords: string[], now = t("2026-11-05T10:00:00Z")) =>

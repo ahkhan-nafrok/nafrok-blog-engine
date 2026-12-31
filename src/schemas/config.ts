@@ -65,6 +65,8 @@ export const ThresholdsConfig = z
       stopwords: z.array(z.string().min(1)),
     }),
     scoring: z.strictObject({
+      /** Bounded inside evidenceStrength. Zero restores the original evidence calculation. */
+      suggestionPoints: z.number().min(0).max(6).default(0),
       weights: z.strictObject({
         relevance: z.number().min(0),
         intentFit: z.number().min(0),

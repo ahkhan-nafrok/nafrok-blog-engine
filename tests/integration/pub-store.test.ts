@@ -1,18 +1,16 @@
 /**
  * Integration test for Engine 4's stores, against a TEST database only.
  *   npm run test:db
- * Safety: skipped unless MONGODB_DB contains "test". Uses a throwaway siteId and deletes everything it wrote.
  * This is the only place the real MongoDB conditions (status filters, unique indexes, $push/$slice) are exercised.
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeClient, getDb } from "@/lib/db/client";
+import { closeClient, getDb } from "../helpers/integration-db";
 import { ensurePubDatabase, pubCollectionsFor, type PubCollections } from "@/lib/db/pub-collections";
 import { MongoSlugFreezer } from "@/lib/db/pub-slug-freeze";
 import { MongoPubImageStore, MongoPubPostStore, MongoPubSettingsStore, MongoPubSnapshotStore, MongoPubStateStore } from "@/lib/db/pub-store";
 import { postKey, type PubPostDoc, type PubSnapshotDoc } from "@/schemas/publish/store";
 
-const enabled = Boolean(process.env.MONGODB_URI && process.env.MONGODB_DB && /test/i.test(process.env.MONGODB_DB));
 const siteId = `itest-${randomUUID().slice(0, 8)}`;
 const art = (n: number) => `art_00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 let cols: PubCollections;
@@ -21,10 +19,9 @@ let posts: MongoPubPostStore;
 let snaps: MongoPubSnapshotStore;
 const T0 = new Date("2026-12-17T04:30:00Z");
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
-const d = enabled ? describe : describe.skip;
+const d = describe;
 
 beforeAll(async () => {
-  if (!enabled) return;
   const db = await getDb();
   await ensurePubDatabase(db, siteId, T0);
   cols = pubCollectionsFor(db);
@@ -33,13 +30,7 @@ beforeAll(async () => {
   snaps = new MongoPubSnapshotStore(db);
 });
 
-afterAll(async () => {
-  if (enabled) {
-    const db = await getDb();
-    await Promise.all([cols.states.deleteMany({ siteId }), cols.images.deleteMany({ siteId }), cols.snapshots.deleteMany({ siteId }), cols.posts.deleteMany({ siteId }), cols.settings.deleteMany({ siteId }), db.collection("seoSlugs").deleteMany({ siteId })]);
-  }
-  await closeClient();
-});
+afterAll(closeClient);
 
 const approval = (imageId: string, alt: string) => ({ at: T0, by: "admin", articleRevision: 1, packetId: "seo_x", imageId, altText: alt, contentHash: "a".repeat(64), bylineConfirmed: true as const, acknowledged: [] });
 const live = (v: number) => ({ state: "live" as const, version: v, snapshotId: `pst_${v}`, articleRevision: 1, packetId: "seo_x", slug: "s", contentHash: "a".repeat(64), firstPublishedAt: T0, lastPublishedAt: T0 });

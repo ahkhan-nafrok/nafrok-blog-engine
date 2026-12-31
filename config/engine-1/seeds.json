@@ -1,16 +1,27 @@
 {
-  "version": 1,
-  "description": "STARTER seeds derived from the industries and services on nafrok.com. Replace or extend with 10 to 25 real questions prospects ask (file 03, Part G, question 1).",
+  "version": 3,
+  "description": "Indian SME workflow and purchase questions to test. The first three cover different services for the dashboard small run. A seed alone is not a demand signal.",
   "seeds": [
-    { "phrase": "erp for marble and granite business", "type": "customer-question", "priority": 4 },
+    { "phrase": "how to automate whatsapp lead follow up in crm", "type": "customer-question", "priority": 5 },
+    { "phrase": "how to sync ecommerce inventory with tally erp", "type": "customer-question", "priority": 5 },
+    { "phrase": "ecommerce website stock mismatch with google merchant center", "type": "customer-question", "priority": 4 },
+    { "phrase": "erp for marble and granite slab inventory tracking", "type": "customer-question", "priority": 4 },
     { "phrase": "crm for ca firms", "type": "customer-question", "priority": 4 },
     { "phrase": "crm for car dealership", "type": "customer-question", "priority": 4 },
     { "phrase": "erp for ecommerce business india", "type": "customer-question", "priority": 3 },
-    { "phrase": "erp implementation steps for small business", "type": "evergreen", "priority": 4 },
-    { "phrase": "how to choose a crm for small business", "type": "evergreen", "priority": 4 },
-    { "phrase": "crm pipeline stages for sales team", "type": "evergreen", "priority": 3 },
+    { "phrase": "erp migration from tally opening balances checklist", "type": "evergreen", "priority": 4 },
+    { "phrase": "how to prevent duplicate whatsapp leads in crm", "type": "customer-question", "priority": 4 },
+    { "phrase": "whatsapp business ai vs crm for sales teams", "type": "customer-question", "priority": 5 },
     { "phrase": "tally vs erp for growing business", "type": "evergreen", "priority": 3 },
     { "phrase": "custom software vs off the shelf software", "type": "evergreen", "priority": 3 },
-    { "phrase": "how much does erp cost in india", "type": "evergreen", "priority": 3 }
+    { "phrase": "how much does erp cost in india", "type": "evergreen", "priority": 3 },
+    { "phrase": "whatsapp crm for small business india", "type": "customer-question", "priority": 4 },
+    { "phrase": "ai workflow automation for purchase order approvals", "type": "customer-question", "priority": 4 },
+    { "phrase": "how to reconcile payment gateway settlements in tally", "type": "customer-question", "priority": 5 },
+    { "phrase": "ecommerce website cod returns inventory reconciliation india", "type": "customer-question", "priority": 4 },
+    { "phrase": "custom software cost for distributor order management india", "type": "customer-question", "priority": 4 },
+    { "phrase": "erp batch tracking across multiple warehouses", "type": "customer-question", "priority": 4 },
+    { "phrase": "website enquiry form to whatsapp crm integration", "type": "customer-question", "priority": 5 },
+    { "phrase": "when to replace excel with inventory management software", "type": "customer-question", "priority": 4 }
   ]
 }

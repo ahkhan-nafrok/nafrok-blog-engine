@@ -76,6 +76,8 @@ export class MongoTopicStore implements RegistryStore {
     const res = await this.cols.topics.updateOne(
       { _id: args.id, siteId: this.siteId, status: current.status },
       {
+        // Previous SERP evidence is historical and must not skip measurement on revival.
+        $unset: { competitionProxy: "" },
         $set: { status: "candidate", researchRunId: args.runId, verdict: args.verdict, updatedAt: args.at },
         $push: {
           statusHistory: {

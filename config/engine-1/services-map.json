@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "description": "NAFROK services and the terms that make a candidate relevant. pagePath is reserved for the later internal-link tool (file 01, question 13.3).",
   "services": [
     {
@@ -13,7 +13,11 @@
         "stock management",
         "billing software",
         "accounting software",
-        "manufacturing software"
+        "manufacturing software",
+        "tally integration",
+        "inventory reconciliation",
+        "payment gateway settlements",
+        "stock reconciliation"
       ]
     },
     {

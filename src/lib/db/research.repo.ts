@@ -51,6 +51,10 @@ export class MongoResearchStore extends MongoTopicStore implements ResearchStore
     }
   }
 
+  getRunByKey(runKey: string) {
+    return this.rcols.researchRuns.findOne({ siteId: this.siteId, runKey });
+  }
+
   getRun(runId: string) {
     return this.rcols.researchRuns.findOne({ _id: runId, siteId: this.siteId });
   }
@@ -111,7 +115,7 @@ export class MongoResearchStore extends MongoTopicStore implements ResearchStore
     if (!doc) return;
     const kept = (doc.evidence ?? []).filter((x) => !evidence.some((e) => e.kind === x.kind && e.source === x.source));
     await this.rcols.topics.updateOne(
-      { _id: topicId, siteId: this.siteId },
+      { _id: topicId, siteId: this.siteId, status: { $in: ["candidate", "shortlisted"] } },
       { $set: { evidence: [...kept, ...evidence], ...(competitionProxy ? { competitionProxy } : {}), updatedAt: at } },
     );
   }
@@ -121,7 +125,7 @@ export class MongoResearchStore extends MongoTopicStore implements ResearchStore
     await this.rcols.topics.bulkWrite(
       items.map((i) => ({
         updateOne: {
-          filter: { _id: i.id, siteId: this.siteId },
+          filter: { _id: i.id, siteId: this.siteId, status: { $in: ["candidate", "shortlisted"] } },
           update: { $set: { score: i.score, scoreBreakdown: i.breakdown, scoreReasons: i.reasons, updatedAt: at } },
         },
       })),

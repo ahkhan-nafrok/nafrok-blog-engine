@@ -12,12 +12,12 @@ export interface BriefStore {
   loadExisting(): Promise<RegistryTopic[]>;
   /** 0 when the topic has no packet yet. */
   latestPacketVersion(topicId: string): Promise<number>;
-  /** "exists" when (topicId, packetVersion) is already stored (a repeated step): not an error. */
+  /** "exists" when (topicId, packetVersion) is already stored. Never assume the existing payload is identical. */
   insertPacket(packet: TopicPacket): Promise<"inserted" | "exists">;
   /** approved -> brief_ready, applied only while the topic is still `approved`. Appends one statusHistory entry. */
-  markBriefReady(a: { topicId: string; packetVersion: number; at: Date; note: string }): Promise<"applied" | "stale">;
+  markBriefReady(a: { expectedUpdatedAt?: number | undefined; topicId: string; packetVersion: number; at: Date; note: string }): Promise<"applied" | "stale">;
   /** Records the outcome of a failed attempt. Applied only while the topic is still `approved`; never changes `status`. */
-  recordBriefState(topicId: string, state: BriefState): Promise<void>;
+  recordBriefState(topicId: string, state: BriefState, expectedUpdatedAt?: number): Promise<void>;
 }
 
 export type BriefDeps = {
@@ -33,7 +33,7 @@ export type BriefDeps = {
 /** Built fresh inside every step, so the pause switch, the caps and the spend limit are re-read each time. */
 export type BriefDepsFactory = () => Promise<BriefDeps>;
 
-export type BriefParams = { topicId: string };
+export type BriefParams = { topicId: string; expectedUpdatedAt?: number | undefined };
 
 export type BriefResult =
   | { outcome: "skipped"; reason: "paused" | "not_found" | "not_approved"; status?: string }

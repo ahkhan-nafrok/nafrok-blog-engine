@@ -3,12 +3,12 @@ import type { ApprovalStore } from "@/engines/research/approval/types";
 
 /** In-memory twin of MongoApprovalStore for unit tests (same conditional semantics). */
 export class MemoryApprovalStore implements ApprovalStore {
-  topics = new Map<string, { status: TopicStatus; history: StatusChange[]; updatedAt: Date | null }>();
+  topics = new Map<string, { status: TopicStatus; packetVersion: number; history: StatusChange[]; updatedAt: Date | null }>();
   /** Test hook: runs once, right before the next `transition`, to simulate another writer winning the race. */
   beforeTransition: (() => void) | null = null;
 
   add(topicId: string, status: TopicStatus): void {
-    this.topics.set(topicId, { status, history: [], updatedAt: null });
+    this.topics.set(topicId, { status, packetVersion: 1, history: [], updatedAt: null });
   }
 
   async getStatus(topicId: string): Promise<TopicStatus | null> {
@@ -17,6 +17,7 @@ export class MemoryApprovalStore implements ApprovalStore {
 
   async transition(args: {
     topicId: string;
+    packetVersion?: number;
     from: TopicStatus;
     to: TopicStatus;
     change: StatusChange;
@@ -28,7 +29,7 @@ export class MemoryApprovalStore implements ApprovalStore {
       hook();
     }
     const t = this.topics.get(args.topicId);
-    if (!t || t.status !== args.from) return "stale";
+    if (!t || t.status !== args.from || (args.from === "brief_ready" && t.packetVersion !== args.packetVersion)) return "stale";
     t.status = args.to;
     t.updatedAt = args.at;
     t.history.push(args.change);

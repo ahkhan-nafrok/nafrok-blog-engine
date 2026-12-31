@@ -36,7 +36,8 @@ export async function writeArticleAction(formData: FormData): Promise<void> {
   const topic = await source.getTopic(topicId);
   if (!topic) redirect("/articles?r=not_found");
   if (topic.status !== "queued") redirect("/articles?r=write_not_allowed");
-  const packet = TopicPacket.safeParse(await source.getLatestPacket(topicId));
+  if (!topic.packetVersion || !Number.isSafeInteger(topic.packetVersion) || topic.packetVersion < 1) redirect("/articles?r=packet_unusable");
+  const packet = TopicPacket.safeParse(await source.getPacket(topicId, topic.packetVersion));
   if (!packet.success || packetProblems(packet.data).length > 0) redirect("/articles?r=packet_unusable");
 
   const now = new Date();

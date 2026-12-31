@@ -20,6 +20,8 @@ export const topicBrief = inngest.createFunction(
   async ({ event, step }) => {
     const topicId = (event.data as { topicId?: unknown } | undefined)?.topicId;
     if (typeof topicId !== "string" || !TOPIC_ID.test(topicId)) return { outcome: "skipped", reason: "bad_event" } as const;
-    return runPhaseB(makeBriefDeps, { run: (name, fn) => step.run(name, fn) as never, sleep: (name, ms) => step.sleep(name, ms) }, { topicId });
+    const expectedUpdatedAt = event.data?.expectedUpdatedAt;
+    if (expectedUpdatedAt !== undefined && !Number.isSafeInteger(expectedUpdatedAt)) return { outcome: "skipped", reason: "bad_event" } as const;
+    return runPhaseB(makeBriefDeps, { run: (name, fn) => step.run(name, fn) as never, sleep: (name, ms) => step.sleep(name, ms) }, { topicId, expectedUpdatedAt });
   },
 );

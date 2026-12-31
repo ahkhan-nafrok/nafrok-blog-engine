@@ -115,7 +115,7 @@ export default async function BriefsPage({ searchParams }: { searchParams: Promi
 
       <Card title={`Approved for writing (${queued.length})`}>
         {queued.length === 0 ? (
-          <p className="text-sm text-neutral-600">None yet. Engine 2 will pick these up when it is built.</p>
+          <p className="text-sm text-neutral-600">Approve a brief to make it available in Articles.</p>
         ) : (
           <ul className="divide-y divide-neutral-100 text-sm">
             {queued.map((t) => (

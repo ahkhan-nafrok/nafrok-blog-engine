@@ -1,4 +1,4 @@
-import { MongoClient, type Db } from "mongodb";
+import { getDb, closeClient } from "../helpers/integration-db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MongoArticleStore } from "@/lib/db/articles.repo";
 import { collectionsFor, type Collections } from "@/lib/db/collections";
@@ -7,31 +7,20 @@ import { MongoPacketSource } from "@/lib/db/packet-source";
 import { loadPacketFixture } from "../helpers/packet-fixture";
 import { ART_ID, T0, TOPIC_ID, goodOutline, newArticle, revision, unit } from "../helpers/writer-builders";
 
-/**
- * Runs the same rules as tests/unit/writer-store.test.ts against a REAL MongoDB.
- * Only with MONGODB_DB containing "test":  $env:MONGODB_DB="nafrok_test"; npm run test:db
- */
-const uri = process.env.MONGODB_URI;
-const dbName = process.env.MONGODB_DB ?? "";
-const enabled = Boolean(uri) && dbName.includes("test");
-
-describe.skipIf(!enabled)("Engine 2 Mongo stores", () => {
-  let client: MongoClient;
-  let db: Db;
+describe("Engine 2 Mongo stores", () => {
   let cols: Collections;
   let store: MongoArticleStore;
   let source: MongoPacketSource;
   const LATER = new Date("2026-11-25T10:05:00Z");
 
   beforeAll(async () => {
-    client = await new MongoClient(uri!).connect();
-    db = client.db(dbName);
+    const db = await getDb();
     await ensureIndexes(db);
     cols = collectionsFor(db);
   });
-  afterAll(async () => { await client?.close(); });
+  afterAll(async () => { await closeClient(); });
   beforeEach(async () => {
-    await Promise.all([cols.articles.deleteMany({}), cols.articleRevisions.deleteMany({}), cols.topics.deleteMany({ _id: TOPIC_ID }), cols.topicPackets.deleteMany({ topicId: TOPIC_ID })]);
+    await Promise.all([cols.articles.deleteMany({ topicId: TOPIC_ID }), cols.articleRevisions.deleteMany({ articleId: ART_ID }), cols.topics.deleteMany({ _id: TOPIC_ID }), cols.topicPackets.deleteMany({ topicId: TOPIC_ID })]);
     store = new MongoArticleStore(cols, "nafrok");
     source = new MongoPacketSource(cols, "nafrok");
   });

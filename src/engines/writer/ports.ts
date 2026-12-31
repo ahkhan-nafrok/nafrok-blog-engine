@@ -18,6 +18,7 @@ import type { Outline } from "@/schemas/writer/outline";
 
 /** The few topic fields the writer needs. Not Engine 1's TopicDoc: Engine 2 does not depend on its shape. */
 export type QueuedTopic = {
+  packetVersion?: number | undefined;
   topicId: string;
   siteId: string;
   displayKeyword: string;

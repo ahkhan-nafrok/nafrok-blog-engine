@@ -2,7 +2,7 @@ import { inngest } from "./client";
 
 /** Event names in one place. The weekly function already listens to EVENT_RESEARCH_REQUESTED. */
 export const EVENT_RESEARCH_REQUESTED = "engine1/research.requested";
-/** Phase B (M8) will listen to this. Until then it is accepted by Inngest and no function runs. */
+/** Initial approval and manual retry share the Phase B listener. */
 export const EVENT_TOPIC_APPROVED = "engine1/topic.approved";
 
 export type ResearchRequest = { runKey: string; maxSeeds?: number; evidenceTopN?: number; shortlistSize?: number };
@@ -16,6 +16,6 @@ export async function sendResearchRequested(data: ResearchRequest): Promise<void
  * The database status is the truth; this event only TRIGGERS the next stage. The id makes a repeated send of the
  * same approval harmless (Inngest drops duplicate event ids), and a later re-approval gets a new id.
  */
-export async function sendTopicApproved(topicId: string, at: Date): Promise<void> {
-  await inngest.send({ id: `topic-approved:${topicId}:${at.getTime()}`, name: EVENT_TOPIC_APPROVED, data: { topicId } });
+export async function sendTopicApproved(topicId: string, at: Date, expectedUpdatedAt: Date): Promise<void> {
+  await inngest.send({ id: `topic-approved:${topicId}:${at.getTime()}`, name: EVENT_TOPIC_APPROVED, data: { topicId, expectedUpdatedAt: expectedUpdatedAt.getTime() } });
 }

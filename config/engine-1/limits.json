@@ -1,6 +1,6 @@
 {
-  "version": 6,
-  "description": "PROVISIONAL ceilings from file 01 C6, file 03 B13 and file 03a (SERP budget). Replace with measured numbers. e1_label output ceiling is 4000 because reasoning tokens count against it. retryDelayMs is 16000 because Bright Data rejects a retry of a failed query inside 15 seconds (error code failed_query_rejected). Pricing is PROVISIONAL (third-party figures from file 01) until verified on the Azure pricing page. Caps that change at runtime (spend, weekly and monthly SERP) live in the database, not here. runBudget.maxSerpCalls is the per-run SERP cap. v6: serp.batchSize 3 (shorter steps, less lost per failed step on a serverless time limit).",
+  "version": 7,
+  "description": "PROVISIONAL ceilings from file 01 C6, file 03 B13 and file 03a (SERP budget). Replace with measured numbers. e1_label output ceiling is 4000 because reasoning tokens count against it. retryDelayMs is 16000 because Bright Data rejects a retry of a failed query inside 15 seconds (error code failed_query_rejected). Pricing is PROVISIONAL (third-party figures from file 01) until verified on the Azure pricing page. Caps that change at runtime (spend, weekly and monthly SERP) live in the database, not here. runBudget.maxSerpCalls is the per-run SERP cap. v7: refresh seed results before the next weekly run. v6: serp.batchSize 3 (shorter steps, less lost per failed step on a serverless time limit).",
   "modelCalls": {
     "e1_label": { "maxInputTokens": 4000, "maxOutputTokens": 4000 },
     "e1_brief": { "maxInputTokens": 12000, "maxOutputTokens": 3000 }
@@ -29,7 +29,7 @@
       "p6_retry": { "planned": 15, "cap": 15 },
       "phase_b": { "planned": 2, "cap": 4 }
     },
-    "ttlDays": { "seed": 30, "paa": 30, "evidence": 7, "trending": 2, "phaseBReuseHours": 1 }
+    "ttlDays": { "seed": 5, "paa": 30, "evidence": 7, "trending": 2, "phaseBReuseHours": 1 }
   },
   "webFetch": {
     "maxRequestsPerSecondPerDomain": 1,

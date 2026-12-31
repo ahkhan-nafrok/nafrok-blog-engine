@@ -53,9 +53,11 @@ export default async function BriefPage({ params }: { params: Promise<{ topicId:
   if (!TOPIC_ID.test(topicId)) notFound();
   const { siteId, cols } = await adminContext();
   const store = new MongoBriefStore(cols, siteId);
-  const [topic, packet] = await Promise.all([store.getTopic(topicId), store.getLatestPacket(topicId)]);
+  const topic = await store.getTopic(topicId);
+  const version = topic?.brief?.packetVersion;
+  const packet = version ? await store.getPacket(topicId, version) : await store.getLatestPacket(topicId);
   if (!topic || !packet) notFound();
-  const canDecide = topic.status === "brief_ready";
+  const canDecide = topic.status === "brief_ready" && version === packet.packetVersion && topic.brief?.outcome === "ready";
 
   return (
     <div className="space-y-6">
@@ -184,6 +186,7 @@ export default async function BriefPage({ params }: { params: Promise<{ topicId:
       {canDecide ? (
         <Card title="Your decision">
           <form action={packetDecisionAction}>
+            <input type="hidden" name="packetVersion" value={packet.packetVersion} />
             <input type="hidden" name="topicId" value={topic._id} />
             <textarea
               name="note"

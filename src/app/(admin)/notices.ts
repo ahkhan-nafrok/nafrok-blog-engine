@@ -10,7 +10,7 @@ const NOTICES: Record<string, Notice> = {
   approved: { tone: "ok", text: "Approved. The brief starts automatically; follow it on the Briefs page." },
   approved_no_event: {
     tone: "warn",
-    text: "Approved, but the brief trigger could not be sent. The topic stays approved; press \"Make brief now\" on the Briefs page.",
+    text: "Approved. Delivery is pending. Automatic retries run every 15 minutes. You can also request the brief manually.",
   },
   rejected: { tone: "ok", text: "Rejected. The registry will not resurface it for 90 days." },
   deferred: { tone: "ok", text: "Deferred. It can resurface after 30 days." },
