@@ -1,3 +1,4 @@
+import { SearchConsoleCard } from "./search-console";
 import type { ReactNode } from "react";
 import { formatWhen } from "@/lib/admin/format";
 import { RUN_KEY_PATTERN, isResumable } from "@/lib/admin/research-requests";
@@ -43,9 +44,9 @@ const STATUS_TONE: Record<ResearchRunDoc["status"], "ok" | "warn" | "error" | "i
 
 const money = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`;
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ r?: string; k?: string }> }) {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ r?: string; gsc?: string; k?: string }> }) {
   await requireAdmin();
-  const { r, k } = await searchParams;
+  const { r, k, gsc } = await searchParams;
   const siteId = readEnv(coreEnvSchema).SITE_ID;
   const now = new Date();
 
@@ -182,6 +183,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           )}
         </Card>
       </div>
+
+      <SearchConsoleCard result={gsc} siteId={siteId} />
 
       <Card title="Recent research runs">
         {!runs.ok ? (

@@ -2,6 +2,8 @@
 
 Research, writing, SEO and publishing for nafrok.com. See [database isolation and rollout](docs/stabilization.md) before running jobs or deploying.
 
+See [weekly Search Console setup](docs/search-console.md) for optional, read-only Engine 1 analytics.
+
 ## Stack (exact versions in package.json)
 
 Node 22.13+, Next.js 16.5.3 (App Router), React 19.3.1, TypeScript 6.0.3, Tailwind 4.3.4, Zod 4.6.7, MongoDB driver 7.10.1,
