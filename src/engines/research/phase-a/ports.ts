@@ -12,7 +12,7 @@ import type { LabelUpdate } from "../labelling/label";
 export type RunPatch = Partial<
   Pick<
     ResearchRunDoc,
-    "suggestions" | "status" | "endedAt" | "counts" | "serpCallsUsed" | "serpCallsByTier" | "modelCalls" | "inputTokens" | "outputTokens" | "estimatedCostUsd"
+    "discovery" | "suggestions" | "status" | "endedAt" | "counts" | "serpCallsUsed" | "serpCallsByTier" | "modelCalls" | "inputTokens" | "outputTokens" | "estimatedCostUsd"
   >
 >;
 

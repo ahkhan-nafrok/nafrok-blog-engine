@@ -28,6 +28,16 @@ export const ResearchRunDoc = z.object({
     seeds: z.array(z.string()).max(50),
     counts: z.array(z.object({ term: z.string(), count: z.number().int().positive().max(50) })).max(2500),
   }).optional(),
+  /** Fixed on first planning. Completed probes survive explicit resumes and tier exhaustion. */
+  discovery: z.array(z.object({
+    query: z.string().min(3).max(150),
+    root: z.string().min(3),
+    priority: z.number().int().min(1).max(5),
+    result: z.object({
+      retrievedMs: z.number().int(),
+      terms: z.array(z.string()).max(3),
+    }).optional(),
+  })).max(12).optional(),
   configVersions: z.record(z.string(), z.number().int()),
   /** e.g. found, deduped, rejected_R2, rejected_X1_EXCLUSION, labelled, label_failed, shortlisted */
   counts: z.record(z.string(), z.number().int().min(0)).default({}),

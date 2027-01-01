@@ -169,6 +169,29 @@ export class SerpGateway {
     this.makeId = deps.makeId ?? (() => newId("log"));
   }
 
+  /** Optional follow-up searches yield to evidence, retries and the weekly
+   * brief allowance. Normal live attempt checks still run on every request. */
+  async expansionCapacity(runId: string, limit: number, evidence: number): Promise<number> {
+    const { config, store } = this.deps;
+    const now = this.now();
+    const [run, used, week, month] = await Promise.all([
+      store.creditsUsed({ runId }),
+      store.creditsUsed({ runId, tier: "p3_paa" }),
+      store.creditsUsed({ since: startOfWeekUtc(now) }),
+      store.creditsUsed({ since: startOfMonthUtc(now) }),
+    ]);
+    const tiers = config.limits.tiers;
+    const reserve = evidence + tiers.p6_retry.cap;
+    const briefReserve = 45; // shared across the week, including manual brief requests
+    const shared = Math.min((config.weeklyCap ?? 0) - week, (config.monthlyCap ?? 0) - month);
+    // Allow for a transient retry on every follow-up. Count prior attempts
+    // across resumes, even when a failed response was never cached.
+    return Math.max(0, Math.min(
+      Math.min(limit, tiers.p3_paa.cap) - used,
+      Math.floor((Math.min(config.runCap - run, shared - briefReserve) - reserve) / 2),
+    ));
+  }
+
   /**
    * One query. Throws SerpBudgetError when a cap or the breaker stops it, SerpProviderError when the
    * provider failed (after one retry for transient failures).
@@ -286,7 +309,7 @@ export class SerpGateway {
   }
 
   /** Sequential batch with the configured gap between live calls. Stops on run, weekly, monthly caps or the breaker. */
-  async runBatch(runId: string, items: BatchItem[]): Promise<BatchResult> {
+  async runBatch(runId: string, items: BatchItem[], options: { stopOnFailure?: boolean } = {}): Promise<BatchResult> {
     const entries: BatchEntry[] = [];
     let stoppedBy: BudgetReason | null = null;
     for (let i = 0; i < items.length; i++) {
@@ -312,6 +335,7 @@ export class SerpGateway {
             fromCache: false,
             error: `${err.outcome}: ${err.message}`,
           });
+          if (options.stopOnFailure) break;
           continue;
         }
         throw err;

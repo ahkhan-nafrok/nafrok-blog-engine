@@ -29,6 +29,27 @@ export type Report = {
   pageQueries: z.infer<typeof row>[];
 };
 
+// A property can have impressions even when Google withholds every query.
+// Apply the same interpretation to existing snapshots and new imports.
+export function reportSummary({ totals, queries }: Pick<Report, "totals" | "queries">) {
+  if (!totals)
+    return { message: "Google returned no finalized totals for this week.", stats: null };
+  const visible = totals.impressions > 0;
+  return {
+    message: !visible
+      ? "No impressions recorded this week. There is no ranking or click-through rate to measure yet."
+      : !queries.length
+        ? "Google reported impressions but no individual queries. Low-volume searches can be hidden for privacy."
+        : null,
+    stats: {
+      Clicks: totals.clicks,
+      Impressions: totals.impressions,
+      CTR: visible ? (100 * totals.ctr).toFixed(2) + "%" : "—",
+      "Avg. position": visible && totals.position > 0 ? totals.position.toFixed(1) : "—",
+    },
+  };
+}
+
 // Only return controlled errors to Inngest. Never put raw responses, keys,
 // search terms or access tokens into durable step results or exceptions.
 async function post(url: string, body: object, stage: string, token?: string): Promise<unknown> {
@@ -82,6 +103,8 @@ export async function fetchReport(
   // Query-level results can omit anonymized searches. Fetch property totals independently.
   const [total] = await query([], 1);
   if (!total) return { totals: null, pages: [], queries: [], pageQueries: [] };
+  if (total.impressions === 0 && total.clicks === 0)
+    return { totals: metrics.parse(total), pages: [], queries: [], pageQueries: [] };
   const pages = await query(["page"], 250);
   const queries = await query(["query"], 500);
   const pageQueries = await query(["page", "query"], 500);

@@ -2,7 +2,7 @@ import { weeklyRunKey } from "./run-key";
 import { compare, observe, snapshot, type Observation, type Signal, type Snapshot } from "../scoring/signals";
 import { newId } from "@/lib/ids";
 import { configVersions } from "@/lib/config/engine-1";
-import type { RunStatus, TopicDoc } from "@/schemas";
+import type { ResearchRunDoc, RunStatus, TopicDoc } from "@/schemas";
 import { runStatusForBudgetReason, type BudgetReason } from "@/tools/serp/gateway";
 import { screenAndRegister } from "@/tools/registry/screen";
 import type { RawCandidate } from "@/tools/registry/types";
@@ -12,6 +12,8 @@ import { candidatesFromFeed, candidatesFromSerp, candidatesFromSitemap } from ".
 import { evidenceFromSerp } from "./evidence";
 import type { DepsFactory, PhaseADeps, StepApi } from "./ports";
 import { matchAllowTerms, ruleFilter } from "./rule-filters";
+import { normalize } from "@/tools/registry/normalize";
+import { addDiscoverySignals, discover, planProbes, propose, type Probe } from "./discovery";
 
 const DAY_MS = 86_400_000;
 /** Candidates untouched for this long become `expired`, so one failed run cannot block a keyword forever. */
@@ -80,6 +82,7 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
     if (!created && (run.status === "completed" || run.status === "completed_with_errors")) {
       return { kind: "done", runId: run._id, status: run.status };
     }
+    if (created && params.maxSeeds !== undefined) await d.store.patchRun(run._id, { discovery: [] });
     if (!created) await d.store.patchRun(run._id, { status: "running" });
     return { kind: "go", runId: run._id, resumed: !created };
   });
@@ -104,6 +107,7 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
     const evidenceTopN = params.evidenceTopN ?? p.evidenceTopN;
     return {
       seedCount: Math.min(params.maxSeeds ?? config.seeds.seeds.length, config.seeds.seeds.length),
+      expansionLimit: params.maxSeeds === undefined ? config.seeds.expansion?.maxQueries ?? 0 : 0,
       batchSize: config.limits.serp.batchSize,
       labelBatchSize: p.labelBatchSize,
       evidenceTopN,
@@ -114,6 +118,8 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
   }));
 
   const observations: Observation[] = [];
+  const proposals: Probe[] = [];
+  const expanded: Observation[] = [];
   let weekly: Snapshot | undefined;
   let signals = new Map<string, Signal>();
   try {
@@ -122,7 +128,7 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
     for (const [i, indexes] of seedBatches.entries()) {
       if (stopped()) break;
       const useSerp = serpStatus === null;
-      const r = await steps.run(`collect-seeds-${i}`, async (): Promise<Stop & { observations?: Observation[]; live: number; failed: number; stoppedBy: BudgetReason | null }> => {
+      const r = await steps.run(`collect-seeds-${i}`, async (): Promise<Stop & { observations?: Observation[]; proposals?: Probe[]; live: number; failed: number; stoppedBy: BudgetReason | null }> => {
         const d = await makeDeps();
         const paused = await pausedNow(d);
         if (paused.stop) return { ...paused, live: 0, failed: 0, stoppedBy: null };
@@ -139,6 +145,7 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
         await screenAndRegister(screenArgs(d, runId, candidates));
         return {
           observations: seeds.flatMap(s => observe(s, byQuery.get(s.phrase), d.now(), stopwords) ?? []),
+          proposals: cfgNow.expansionLimit ? seeds.flatMap(s => propose(s, byQuery.get(s.phrase), d.config, d.now())) : [],
           live: batch.entries.filter((e) => e.response && !e.fromCache).length,
           failed: batch.entries.filter((e) => !e.response).length,
           stoppedBy: batch.stoppedBy,
@@ -146,6 +153,7 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
       });
       if (r.stop) hardStop = r.stop;
       observations.push(...(r.observations ?? []));
+      proposals.push(...(r.proposals ?? []));
       if (r.failed > 0) serpGaps = true;
       noteSerp(r.stoppedBy);
       if (!stopped() && r.live > 0 && i < seedBatches.length - 1) await steps.sleep(`gap-seeds-${i}`, cfgNow.gapMs);
@@ -164,6 +172,63 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
       });
       signals = compare(current, previous ?? undefined);
       if (params.runKey.startsWith("weekly-")) weekly = current;
+    }
+
+    // Optional second hop. Never follow its children again, or compare them
+    // with the fixed weekly panel. A small run keeps its original call budget.
+    if (cfgNow.expansionLimit && !stopped() && !serpStatus && !serpGaps) {
+      type Plan = NonNullable<ResearchRunDoc["discovery"]>;
+      let plan = await steps.run("plan-discovery", async (): Promise<Plan> => {
+        const d = await makeDeps();
+        const run = await d.store.getRun(runId);
+        if (!run || run.configVersions.seeds !== d.config.seeds.version) return [];
+        if (run.discovery) return run.discovery;
+        const probes = planProbes(d.config, run.startedAt, proposals, signals);
+        await d.store.patchRun(runId, { discovery: probes });
+        return probes;
+      });
+      const pending = plan.filter(p => !p.result);
+      for (const [i, group] of chunk(pending, cfgNow.batchSize).entries()) {
+        await steps.sleep(`gap-discovery-${i}`, cfgNow.gapMs);
+        const r = await steps.run(`discover-${i}`, async () => {
+          const d = await makeDeps();
+          if (await d.isPaused()) return { kind: "paused" as const };
+          const capacity = await d.serp.expansionCapacity(runId, cfgNow.expansionLimit, cfgNow.evidenceTopN);
+          if (!capacity) return { kind: "reserved" as const };
+          const batch = await d.serp.runBatch(runId, group.slice(0, capacity).map(p => ({
+            query: p.query, tier: "p3_paa" as const, ttlKind: "trending" as const,
+          })), { stopOnFailure: true });
+          const stopwords = new Set(d.config.thresholds.registry.stopwords);
+          const candidates: RawCandidate[] = [];
+          const completed = new Map<string, Plan[number]["result"]>();
+          for (const entry of batch.entries) {
+            const probe = group.find(p => p.query === entry.query);
+            if (!probe || !entry.response) continue;
+            const children = discover(probe, entry.response, d.config, d.now());
+            candidates.push(...children);
+            completed.set(entry.query, { retrievedMs: entry.response.retrievedAt.getTime(), terms: children.map(c => normalize(c.keyword, stopwords)) });
+          }
+          if (candidates.length) await screenAndRegister(screenArgs(d, runId, candidates));
+          const saved = plan.map(p => completed.has(p.query) ? { ...p, result: completed.get(p.query) } : p);
+          await d.store.patchRun(runId, { discovery: saved });
+          return { kind: "searched" as const, saved, stop: batch.stoppedBy,
+            failed: batch.entries.some(e => !e.response) };
+        });
+        if (r.kind === "paused") hardStop = "stopped_paused";
+        if (r.kind !== "searched") break;
+        plan = r.saved;
+        noteSerp(r.stop);
+        if (r.failed) serpGaps = true;
+        if (r.stop || r.failed) break;
+      }
+      if (plan.length && !stopped()) {
+        const now = await steps.run("discovery-time", async () => (await makeDeps()).now().getTime());
+        for (const { root, result } of plan) {
+          if (result && result.retrievedMs <= now && now - result.retrievedMs <= 2 * DAY_MS)
+            expanded.push({ seed: root, terms: result.terms });
+        }
+        addDiscoverySignals(signals, expanded);
+      }
     }
 
     // ---- A2 (other sources): competitor sitemaps, feeds, imported rows -----------------------------
@@ -345,6 +410,8 @@ export async function runPhaseA(makeDeps: DepsFactory, steps: StepApi, params: P
     ]);
     const final: RunStatus =
       hardStop ?? serpStatus ?? (serpGaps ? "partial_serp_failure" : (run?.errors.length ?? 0) > 0 ? "completed_with_errors" : "completed");
+    counts["discoverySearches"] = expanded.length;
+    counts["discoverySuggestions"] = new Set(expanded.flatMap(o => o.terms)).size;
     await d.store.patchRun(runId, {
       ...(weekly ? { suggestions: weekly } : {}),
       status: final,

@@ -4,6 +4,12 @@ Research, writing, SEO and publishing for nafrok.com. See [database isolation an
 
 See [weekly Search Console setup](docs/search-console.md) for optional, read-only Engine 1 analytics.
 
+## Weekly discovery without Search Console history
+
+A full manual or scheduled Engine 1 run uses 21 fixed seed questions. Three extra searches rotate through ERP, CRM and website buyer problems every Monday UTC. Up to nine more follow relevant Google related searches or People Also Ask questions observed within 48 hours. Each follow-up contributes at most three suggestions to normal screening. The probe itself earns no trend credit. Only comparable fixed panels can indicate week-over-week growth. This is a visibility signal, not a traffic forecast.
+
+The dashboard shows first-attempt follow-up credits and distinct suggestions before registry screening. The run total includes retries. With current settings a full pass plans at most 21 + 12 + 45 = 78 queries before retries and cache reuse. Discovery checks remaining credits before each batch, allowing for the evidence target, shared retry tier and 45 credits of headroom for briefs under the shared weekly and monthly limits. These are capacity checks, not an exclusive reservation against concurrent work. The small test skips expansion. To disable it for full runs, set `expansion.maxQueries` to 0 in `config/engine-1/seeds.json`, increment the file version, validate and redeploy.
+
 ## Stack (exact versions in package.json)
 
 Node 22.13+, Next.js 16.5.3 (App Router), React 19.3.1, TypeScript 6.0.3, Tailwind 4.3.4, Zod 4.6.7, MongoDB driver 7.10.1,

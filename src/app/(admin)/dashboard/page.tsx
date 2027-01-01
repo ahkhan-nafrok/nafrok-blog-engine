@@ -215,7 +215,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     </td>
                     <td className="py-2 pr-4 text-xs text-neutral-600">{formatWhen(run.startedAt)}</td>
                     <td className="py-2 pr-4 tabular-nums">{run.counts["status_shortlisted"] ?? 0}</td>
-                    <td className="py-2 pr-4 tabular-nums">{run.serpCallsUsed}</td>
+                    <td className="py-2 pr-4 tabular-nums">
+                      {run.serpCallsUsed}
+                      {(run.counts["discoverySearches"] || run.serpCallsByTier?.["p3_paa"]) ? (
+                        <div className="mt-1 text-xs text-neutral-500">
+                          {run.serpCallsByTier?.["p3_paa"] ?? 0} follow-up credits before retries · {run.counts["discoverySuggestions"] ?? 0} distinct suggestions
+                        </div>
+                      ) : null}
+                    </td>
                     <td className="py-2 pr-4 tabular-nums">
                       {run.modelCalls} / {money(run.estimatedCostUsd)}
                     </td>

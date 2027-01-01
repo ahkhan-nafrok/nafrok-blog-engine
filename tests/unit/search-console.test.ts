@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchReport, integrationEnabled, reportWindow } from "@/engines/research/search-console";
+import {
+  fetchReport,
+  integrationEnabled,
+  reportSummary,
+  reportWindow,
+} from "@/engines/research/search-console";
 
 import { googleConfig } from "@/lib/gsc-oauth";
 const window = reportWindow(new Date("2027-01-03T02:53:00Z"));
@@ -74,6 +79,36 @@ describe("weekly Search Console", () => {
     const mock = mockGoogle({ responseAggregationType: "byProperty" });
     expect((await fetchReport("reader", window)).totals).toBeNull();
     expect(mock).toHaveBeenCalledTimes(1);
+    expect(reportSummary({ totals: null, queries: [] }).stats).toBeNull();
+  });
+
+  it("keeps measured zeros without fabricating a rank or spending three more requests", async () => {
+    const totals = { impressions: 0, clicks: 0, position: 0, ctr: 0 };
+    const mock = mockGoogle({ rows: [totals] });
+    const report = await fetchReport("reader", window);
+    expect(mock).toHaveBeenCalledTimes(1);
+    expect(report.totals).toEqual(totals);
+    expect(reportSummary(report).stats).toEqual({
+      Clicks: 0,
+      Impressions: 0,
+      CTR: "—",
+      "Avg. position": "—",
+    });
+  });
+
+  it("keeps page and CTR evidence when queries are hidden and clicks are zero", async () => {
+    const totals = { ...metrics, clicks: 0, ctr: 0 };
+    mockGoogle(
+      { rows: [totals] },
+      { rows: [{ ...totals, keys: ["https://nafrok.com/"] }] },
+      { rows: [] },
+      { rows: [] },
+    );
+    const report = await fetchReport("reader", window);
+    expect(report.pages).toHaveLength(1);
+    expect(reportSummary(report).message).toContain("no individual queries");
+    expect(reportSummary(report).stats?.CTR).toBe("0.00%");
+    expect(reportSummary({ totals, queries: [{ ...totals, keys: ["erp"] }] }).message).toBeNull();
   });
 
   it("rejects malformed reports and keeps provider details out of errors", async () => {

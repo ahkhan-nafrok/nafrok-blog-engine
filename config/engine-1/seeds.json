@@ -1,5 +1,28 @@
 {
-  "version": 3,
+  "version": 4,
+  "expansion": {
+    "maxQueries": 12,
+    "markets": [
+      [
+        "erp stock reconciliation for indian distributors",
+        "erp purchase approvals for small manufacturers india",
+        "erp migration costs for multi branch retailers india",
+        "erp inventory tracking for textile wholesalers india"
+      ],
+      [
+        "whatsapp crm automation for indian real estate agents",
+        "crm lead tracking for indian education consultants",
+        "crm integration for india sales teams using whatsapp business ai",
+        "crm follow up automation for indian b2b distributors"
+      ],
+      [
+        "ecommerce website inventory sync for indian marketplace sellers",
+        "ecommerce website returns reconciliation for cash on delivery india",
+        "business website integration with whatsapp lead forms india",
+        "ecommerce website pricing mismatch google merchant center india"
+      ]
+    ]
+  },
   "description": "Indian SME workflow and purchase questions to test. The first three cover different services for the dashboard small run. A seed alone is not a demand signal.",
   "seeds": [
     { "phrase": "how to automate whatsapp lead follow up in crm", "type": "customer-question", "priority": 5 },

@@ -16,7 +16,7 @@ const cfg = loadEngine1Config();
 const NOW = new Date("2026-11-05T10:00:00Z");
 
 /** Adapter: every query returns 5 results, 2 related searches and 1 People-also-ask. */
-function makeAdapter(opts: { fail?: boolean; extraRelated?: string[] } = {}) {
+function makeAdapter(opts: { fail?: boolean; extraRelated?: string[]; related?: (query: string) => string[] } = {}) {
   let calls = 0;
   const adapter: SearchAdapter = {
     async search({ query, country, language }) {
@@ -27,8 +27,8 @@ function makeAdapter(opts: { fail?: boolean; extraRelated?: string[] } = {}) {
         organicResults: ["a-blog.com", "b-site.in", "wikipedia.org", "c.com", "d.com"].map((d, i) => ({
           position: i + 1, title: `${query} ${i}`, url: `https://${d}/p${i}`, domain: d, snippet: "",
         })),
-        relatedSearches: ["crm pricing for distributors", "erp migration checklist", ...(opts.extraRelated ?? [])],
-        peopleAlsoAsk: [`what is ${query}?`],
+        relatedSearches: opts.related?.(query) ?? ["crm pricing for distributors", "erp migration checklist", ...(opts.extraRelated ?? [])],
+        peopleAlsoAsk: opts.related ? [] : [`what is ${query}?`],
         features: ["people_also_ask"],
         retrievedAt: NOW,
       };
@@ -63,7 +63,7 @@ function makeTransport(opts: { truncateOver?: number } = {}) {
   return { transport, requests };
 }
 
-function setup(o: { adapter?: ReturnType<typeof makeAdapter>; transport?: ReturnType<typeof makeTransport>; paused?: boolean; capUsd?: number | null } = {}) {
+function setup(o: { adapter?: ReturnType<typeof makeAdapter>; transport?: ReturnType<typeof makeTransport>; paused?: boolean; weeklyCap?: number; capUsd?: number | null } = {}) {
   const store = new MemoryResearchStore();
   const serpStore = new MemorySerpStore();
   const usage = new MemoryUsageStore();
@@ -77,7 +77,7 @@ function setup(o: { adapter?: ReturnType<typeof makeAdapter>; transport?: Return
     store,
     serp: new SerpGateway({
       adapter: adapter.adapter, store: serpStore, now: () => new Date((clock += 10)), sleep: async () => {},
-      config: { siteId: "nafrok", country: "IN", language: "en", limits: cfg.limits.serp, runCap: 240, weeklyCap: 300, monthlyCap: 2000 },
+      config: { siteId: "nafrok", country: "IN", language: "en", limits: cfg.limits.serp, runCap: 240, weeklyCap: o.weeklyCap ?? 300, monthlyCap: 2000 },
     }),
     serpUsage: serpStore,
     model: new AzureModelClient({
@@ -104,6 +104,75 @@ function setup(o: { adapter?: ReturnType<typeof makeAdapter>; transport?: Return
 }
 
 describe("Phase A pipeline (fakes for SERP and model, in-memory stores)", () => {
+  it("discovers and validates a second-hop topic with no site history or GSC", async () => {
+    const parent = "crm integration for channel partners";
+    const child = "crm duplicate enquiry tracking for wholesalers";
+    const s = setup({ adapter: makeAdapter({ related: query => query === parent ? [child, "crm jobs india"] : [parent] }) });
+    const result = await s.run({ trigger: "schedule", runKey: weeklyRunKey(NOW), maxSeeds: undefined, evidenceTopN: 45, shortlistSize: 15 });
+    if (result.outcome !== "finished") throw Error("run failed");
+    const row = await s.store.getRun(result.runId);
+    const topics = await s.store.topicsForRun(result.runId);
+    const found = topics.find(t => t.displayKeyword === child);
+    expect(found?.sources[0]?.name).toContain(parent);
+    expect(found?.competitionProxy).toBeDefined();
+    expect(found?.scoreReasons.join(" ")).toContain("no comparable week");
+    expect(found?.status).toBe("shortlisted");
+    expect(topics.some(t => t.displayKeyword === "crm jobs india")).toBe(false);
+    expect(row?.suggestions?.counts.some(c => c.term.includes("wholesaler"))).toBe(false);
+    expect(row?.serpCallsByTier.p3_paa).toBeGreaterThan(0);
+    expect(row?.serpCallsByTier.p3_paa).toBeLessThanOrEqual(12);
+    expect(s.serpStore.logs.filter(log => log.query === child && log.tier === "p3_paa")).toHaveLength(0);
+    expect(s.serpStore.logs.filter(log => log.query === parent && !log.cacheHit)).toHaveLength(1);
+  });
+
+  it("preserves the small run and skips optional probes when remaining credits are low", async () => {
+    for (const small of [true, false]) {
+      const s = setup({ weeklyCap: small ? 300 : 75 });
+      const result = await s.run(small ? {} : { maxSeeds: undefined, evidenceTopN: 45 });
+      expect(result.outcome).toBe("finished");
+      expect(s.serpStore.logs.some(log => log.tier === "p3_paa")).toBe(false);
+      expect(s.serpStore.logs.some(log => log.tier === "p2_evidence")).toBe(true);
+    }
+  });
+
+  it("finds a buyer problem from rotating searches even when every core seed has zero suggestions", async () => {
+    const markets = cfg.seeds.expansion!.markets.flat();
+    const problem = "erp stock mismatch after warehouse transfer";
+    const s = setup({ adapter: makeAdapter({ related: query => markets.includes(query) ? [problem] : [] }) });
+    const result = await s.run({ maxSeeds: undefined, evidenceTopN: 45, shortlistSize: 15 });
+    if (result.outcome !== "finished") throw Error("run failed");
+    const row = await s.store.getRun(result.runId);
+    expect(row?.serpCallsByTier.p3_paa).toBe(3);
+    expect(row?.counts.discoverySuggestions).toBe(1);
+    const topics = await s.store.topicsForRun(result.runId);
+    expect(topics.find(t => t.displayKeyword === problem)?.status).toBe("shortlisted");
+    expect(topics.some(t => markets.includes(t.displayKeyword))).toBe(false);
+  });
+
+  it("retains successful probes on a resumed run and stops optional searches at the first failure", async () => {
+    const markets = cfg.seeds.expansion!.markets;
+    let fail = true;
+    const s = setup({ adapter: makeAdapter({ related: query => {
+      if (fail && markets[1]!.includes(query)) {
+        fail = false;
+        throw new SerpProviderError("failed", "unavailable");
+      }
+      return ["crm migration for insurance brokers"];
+    } }) });
+    const params = { maxSeeds: undefined, evidenceTopN: 45 };
+    const first = await s.run(params);
+    if (first.outcome !== "finished") throw Error("run failed");
+    expect(first.status).toBe("partial_serp_failure");
+    const logs = () => s.serpStore.logs.filter(l => l.tier === "p3_paa");
+    expect(logs()).toHaveLength(2);
+    const done = logs()[0]!.query;
+    expect(s.serpStore.logs.some(l=>l.tier === "p2_evidence")).toBe(true);
+    const resumed = await s.run(params);
+    expect(resumed).toMatchObject({ status: "completed", resumed: true });
+    expect(logs().filter(l => l.query === done)).toHaveLength(1);
+    expect((await s.store.getRun(first.runId))?.discovery?.every(p=>p.result)).toBe(true);
+  });
+
   it("persists weekly suggestions and rewards growth from the same seed panel", async () => {
     const s = setup({ adapter: makeAdapter({ extraRelated: ["crm automation india"] }) });
     const previous = new Date(NOW.getTime() - 7 * 86400000);

@@ -65,6 +65,7 @@ export function scoreTopic(t: Scorable, cfg: ScoringConfig, opts: { assumeCompet
     const rising = signal.previous !== undefined && signal.seeds >= 2 && signal.seeds > signal.previous;
     const bonus = Math.min(w.evidenceStrength * (1 - evidenceStrength), cfg.suggestionPoints * (rising ? 1 : signal.seeds >= 2 ? 2 / 3 : 1 / 3));
     evidenceStrength = Math.min(1, evidenceStrength + bonus / w.evidenceStrength);
+    if (rising) reasons.push("Rising across the same weekly Google suggestion panel. This measures visibility, not traffic.");
     const prior = signal.previous === undefined ? "no comparable week" : signal.previous + " last week";
     reasons.push("Fresh Google suggestions across " + signal.seeds + " seed(s), " + prior + ". Evidence +" + round(bonus) + " points. Search volume unknown.");
   }

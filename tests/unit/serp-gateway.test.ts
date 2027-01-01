@@ -86,6 +86,22 @@ const q = (query: string, tier: SerpTier = "p1_seed") => ({
   ttlKind: "seed" as const,
 });
 
+describe("optional discovery allowance", () => {
+  it("keeps room for evidence, retries and briefs under every ceiling", async () => {
+    for (const limits of [{ weeklyCap: 105 }, { monthlyCap: 105 }, { weeklyCap: null }, { runCap: 60 }]) {
+      expect(await setup([], limits).gateway.expansionCapacity("run_1", 12, 45)).toBe(0);
+    }
+    expect(await setup([], { weeklyCap: 110 }).gateway.expansionCapacity("run_1", 12, 45)).toBe(2);
+  });
+  it("counts earlier searches on resume and does not charge cached searches again", async () => {
+    const { gateway } = setup([okResponse("crm")]);
+    await gateway.search(q("crm", "p3_paa"));
+    await gateway.search(q("crm", "p3_paa"));
+    expect(await gateway.expansionCapacity("run_1", 12, 45)).toBe(11);
+    expect(await gateway.expansionCapacity("run_1", 1, 45)).toBe(0);
+  });
+});
+
 describe("cache", () => {
   it("normalizes the key", () => {
     expect(cacheKey("nafrok", "ERP  cost India", "IN", "en")).toBe(cacheKey("nafrok", "erp cost india", "in", "EN"));

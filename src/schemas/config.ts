@@ -20,6 +20,10 @@ export const SiteConfig = z.strictObject({
 
 export const SeedsConfig = z.strictObject({
   ...base,
+  expansion: z.strictObject({
+    maxQueries: z.number().int().min(0).max(12),
+    markets: z.array(z.array(z.string().min(3).max(150)).min(1).max(52)).max(3),
+  }).optional(),
   seeds: z
     .array(
       z.strictObject({
